@@ -1,5 +1,5 @@
 import { BusFront, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus, Search, UserRound, X } from 'lucide-react';
-import { CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Client, createService, Driver, getToken, listClients, listDrivers, listServices, listVehicles, ServiceInput, ServiceRecord, ServiceStatus, TripType, updateService, Vehicle } from './auth';
 
 type Period = 'mes' | 'semana' | 'dia';
@@ -136,7 +136,7 @@ export function ServicesPage() {
         <span className="record-count">{services.length} {services.length === 1 ? 'servicio' : 'servicios'}</span>
       </div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
-      {loading ? <div className="service-empty">Cargando servicios…</div> : presentation === 'calendario' ? period === 'dia' ? <DayAgenda date={selectedDate} services={servicesByDay.get(dateKey(selectedDate)) ?? []} onSelect={openEdit} /> : period === 'semana' ? <WeekTimeline days={days} services={services} onSelect={openEdit} /> : <div className="service-calendar-scroll"><CalendarGrid days={days} selectedDate={selectedDate} period={period} servicesByDay={servicesByDay} onSelectDate={date => { setSelectedDate(date); setPeriod('dia'); }} onSelectService={openEdit} /></div> : <ServiceList services={services} onSelect={openEdit} />}
+      {loading ? <div className="service-empty">Cargando servicios…</div> : presentation === 'calendario' ? period === 'mes' ? <div className="service-calendar-scroll"><CalendarGrid days={days} selectedDate={selectedDate} period={period} servicesByDay={servicesByDay} onSelectDate={date => { setSelectedDate(date); setPeriod('dia'); }} onSelectService={openEdit} /></div> : <ServiceTimeline days={days} services={services} onSelect={openEdit} /> : <ServiceList services={services} onSelect={openEdit} />}
     </section>
     {modal && <ServiceModal clients={clients} vehicles={vehicles} drivers={drivers} draft={draft} setDraft={setDraft} editing={editing} saving={saving} error={error} onClose={() => !saving && setModal(false)} onSubmit={save} />}
   </>;
@@ -165,10 +165,20 @@ function ServiceEvent({ service, onClick, compact }: { service: ServiceRecord; o
   </button>;
 }
 
-function WeekTimeline({ days, services, onSelect }: { days: Date[]; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
+function ServiceTimeline({ days, services, onSelect }: { days: Date[]; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
   const hourHeight = 52;
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
-  return <div className="week-timeline-scroll"><div className="week-timeline" style={{ '--hour-height': `${hourHeight}px` } as CSSProperties}>
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const interval = window.setInterval(() => setNow(new Date()), 30_000); return () => window.clearInterval(interval); }, []);
+  const currentMinute = now.getHours() * 60 + now.getMinutes();
+  const timelineScrollRef = useRef<HTMLDivElement>(null);
+  const dayKeys = days.map(dateKey).join(',');
+  useEffect(() => {
+    if (dayKeys.split(',').includes(dateKey(new Date()))) {
+      timelineScrollRef.current?.scrollTo({ top: Math.max(0, currentMinute / 60 * hourHeight - 180), behavior: 'smooth' });
+    }
+  }, [dayKeys]);
+  return <div className="week-timeline-scroll" ref={timelineScrollRef}><div className={`week-timeline ${days.length === 1 ? 'day-timeline' : ''}`} style={{ '--hour-height': `${hourHeight}px` } as CSSProperties}>
     <div className="week-timeline-head"><div />{days.map(day => <div key={dateKey(day)} className={dateKey(day) === dateKey(new Date()) ? 'today' : ''}><small>{fmt(day, { weekday: 'short' })}</small><strong>{day.getDate()}</strong></div>)}</div>
     <div className="week-timeline-body"><div className="week-time-axis">{hours.map(hour => <div key={hour}>{String(hour).padStart(2, '0')}:00</div>)}</div>
       {days.map(day => {
@@ -183,20 +193,11 @@ function WeekTimeline({ days, services, onSelect }: { days: Date[]; services: Se
               <strong>{timeLabel(service.startsAt)}–{timeLabel(service.endsAt)} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.assignedVehicleRegistration || 'Vehículo pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small>
             </button>;
           })}
+          {dateKey(day) === dateKey(now) && <div className="current-time-line" style={{ top: `${currentMinute / 60 * hourHeight}px` }}><span>Ahora {fmt(now, { hour: '2-digit', minute: '2-digit' })}</span></div>}
         </div>;
       })}
     </div>
   </div></div>;
-}
-
-function DayAgenda({ date, services, onSelect }: { date: Date; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
-  return <div className="day-agenda"><div className="day-agenda-date"><span>{fmt(date, { weekday: 'long' })}</span><strong>{date.getDate()}</strong><small>{fmt(date, { month: 'long', year: 'numeric' })}</small></div>
-    <div className="day-agenda-events">{services.length === 0 ? <div className="service-empty">No hay servicios para este día.</div> : services.map(service => <button className="agenda-service" key={service.id} onClick={() => onSelect(service)}>
-      <span className="agenda-time">{timeLabel(service.startsAt)}<small>{timeLabel(service.endsAt)}</small></span><i className={`agenda-indicator status-${service.status.toLowerCase()}`} />
-      <span className="agenda-copy"><strong>{service.number} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.passengerCount} pasajeros · {service.assignedVehicleRegistration || 'Vehículo pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small></span>
-      <span className={`service-status status-${service.status.toLowerCase()}`}>{statusLabel(service.status)}</span>
-    </button>)}</div>
-  </div>;
 }
 
 function ServiceList({ services, onSelect }: { services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {

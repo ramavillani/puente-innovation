@@ -1,5 +1,5 @@
-import { BusFront, Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listVehicles, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
 
 const vehicleStatuses: { value: VehicleStatus; label: string }[] = [
@@ -10,11 +10,11 @@ const statusLabel = (status: VehicleStatus) => vehicleStatuses.find(item => item
 const today = () => new Date().toISOString().slice(0, 10);
 const expired = (date: string | null) => Boolean(date && date < today());
 const fleetModels = [
-  { type: 'Bus 46', passengers: 45, luggage: 45, subtitle: 'Gran capacidad' },
-  { type: 'Bus 37', passengers: 36, luggage: 24, subtitle: 'Servicio de turismo' },
-  { type: 'Minibus', passengers: 23, luggage: 17, subtitle: 'Grupos medianos' },
-  { type: 'Sprinter', passengers: 18, luggage: 12, subtitle: 'Traslados y grupos' },
-  { type: 'Hiace', passengers: 12, luggage: 6, subtitle: 'Grupos reducidos' },
+  { type: 'Bus 46', seats: 46, passengers: 45, luggage: 45, subtitle: 'Gran capacidad', photos: ['/fleet/bus-46-1.webp', '/fleet/bus-46-2.webp', '/fleet/bus-46-3.webp'] },
+  { type: 'Bus 37', seats: 37, passengers: 36, luggage: 24, subtitle: 'Servicio de turismo', photos: ['/fleet/bus-37-1.webp', '/fleet/bus-37-2.webp', '/fleet/bus-37-3.webp'] },
+  { type: 'Minibus', seats: 24, passengers: 23, luggage: 17, subtitle: 'Grupos medianos', photos: ['/fleet/minibus-1.webp', '/fleet/minibus-2.webp', '/fleet/minibus-3.webp'] },
+  { type: 'Sprinter', seats: 19, passengers: 18, luggage: 12, subtitle: 'Traslados y grupos', photos: ['/fleet/sprinter-1.webp', '/fleet/sprinter-2.webp', '/fleet/sprinter-3.webp'] },
+  { type: 'Hiace', seats: 13, passengers: 12, luggage: 6, subtitle: 'Grupos reducidos', photos: ['/fleet/hiace-1.webp', '/fleet/hiace-2.webp', '/fleet/hiace-3.webp', '/fleet/hiace-4.webp'] },
 ];
 const normalizedType = (type: string) => type.replace(/\s+/g, '').toLowerCase();
 const emptyVehicle: VehicleInput = { registration: '', unitType: '', brand: '', model: '', modelYear: null, passengerCapacity: 1, luggageCapacity: 0, status: 'DISPONIBLE', observations: '', documentation: '', documentationExpiresAt: null, maintenanceInfo: '' };
@@ -44,6 +44,10 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
   const [draft, setDraft] = useState<VehicleInput>(emptyVehicle);
   const [saving, setSaving] = useState(false);
   const [selectedType, setSelectedType] = useState('');
+  const unitsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedType) unitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [selectedType]);
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -83,14 +87,10 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
           const units = vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(model.type));
           const available = units.filter(vehicle => vehicle.status === 'DISPONIBLE').length;
           return <article key={model.type} className={`fleet-type-card ${selectedType === model.type ? 'chosen' : ''}`}>
-            <button className="fleet-type-main" onClick={() => setSelectedType(selectedType === model.type ? '' : model.type)} aria-pressed={selectedType === model.type}>
-              <div className="fleet-type-visual"><span className="fleet-capacity-badge">{model.passengers + 1} butacas</span><BusFront size={60} strokeWidth={1.3} /><small>TURISMO EL PUENTE</small></div>
-              <div className="fleet-type-copy"><div className="fleet-type-title"><h2>{model.type}</h2><span>{units.length} {units.length === 1 ? 'unidad' : 'unidades'}</span></div><p>{model.subtitle}</p><div className="fleet-spec"><Users size={15} />{model.passengers} pasajeros + guía</div><div className="fleet-spec"><span className="luggage-mark">▣</span>Equipaje: hasta {model.luggage} pasajeros</div><div className="fleet-availability">{available} disponibles · {units.length - available} no disponibles</div></div>
-            </button>
-            <div className="fleet-type-actions"><button className="text-action" onClick={() => setSelectedType(selectedType === model.type ? '' : model.type)}>{selectedType === model.type ? 'Ocultar unidades' : 'Ver unidades'} <span>→</span></button><button className="fleet-add-unit" onClick={() => openCreate(model.type)}><Plus size={14} /> Agregar unidad</button></div>
+            <FleetTypeCard model={model} unitCount={units.length} availableCount={available} onView={() => setSelectedType(selectedType === model.type ? '' : model.type)} onAdd={() => openCreate(model.type)} selected={selectedType === model.type} />
           </article>;
         })}</div>
-        {selectedType && <div className="fleet-units-block"><header><div><div className="eyebrow">DETALLE DE FLOTA</div><h2>{selectedType}</h2></div><span>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length} unidades registradas</span></header>
+        {selectedType && <div className="fleet-units-block" ref={unitsRef} tabIndex={-1}><header><div><div className="eyebrow">DETALLE DE FLOTA</div><h2>{selectedType}</h2></div><span>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length} unidades registradas</span></header>
         {vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length === 0 ? <div className="fleet-no-units"><strong>Todavía no hay unidades de este tipo.</strong><button className="text-action" onClick={() => openCreate(selectedType)}>Agregar la primera <span>→</span></button></div> : <div className="table-scroll"><table className="clients-table fleet-table">
         <thead><tr><th>UNIDAD</th><th>TIPO</th><th>CAPACIDAD</th><th>ESTADO</th><th>DOCUMENTACIÓN</th><th>ACTUALIZADO POR</th><th aria-label="Acciones" /></tr></thead>
         <tbody>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).map(vehicle => <tr key={vehicle.id}>
@@ -122,6 +122,29 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
         <div className="form-actions full-field"><button type="button" className="cancel-button" onClick={() => !saving && setModal(false)}>Cancelar</button><button className="primary save-button" disabled={saving}>{saving ? 'Guardando…' : <><Check size={15} /> Guardar vehículo</>}</button></div>
       </form>
     </section></div>}
+  </>;
+}
+
+function FleetTypeCard({ model, unitCount, availableCount, onView, onAdd, selected }: {
+  model: (typeof fleetModels)[number]; unitCount: number; availableCount: number; onView: () => void; onAdd: () => void; selected: boolean;
+}) {
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const stepPhoto = (direction: number) => setPhotoIndex(index => (index + direction + model.photos.length) % model.photos.length);
+  return <>
+    <div className="fleet-type-visual">
+      <img src={model.photos[photoIndex]} alt={`${model.type} de Turismo El Puente`} loading="lazy" />
+      <span className="fleet-capacity-badge">{model.seats} butacas</span>
+      {model.photos.length > 1 && <>
+        <button className="fleet-photo-arrow previous" type="button" onClick={() => stepPhoto(-1)} aria-label={`Foto anterior de ${model.type}`}>‹</button>
+        <button className="fleet-photo-arrow next" type="button" onClick={() => stepPhoto(1)} aria-label={`Foto siguiente de ${model.type}`}>›</button>
+        <div className="fleet-photo-dots">{model.photos.map((_, index) => <button key={index} type="button" className={photoIndex === index ? 'active' : ''} aria-label={`Foto ${index + 1} de ${model.type}`} onClick={() => setPhotoIndex(index)} />)}</div>
+      </>}
+    </div>
+    <button className="fleet-type-copy" type="button" onClick={onView} aria-pressed={selected}>
+      <div className="fleet-type-title"><h2>{model.type}</h2><span>{unitCount} {unitCount === 1 ? 'unidad' : 'unidades'}</span></div>
+      <p>{model.subtitle}</p><div className="fleet-availability">{availableCount} disponibles · {unitCount - availableCount} no disponibles</div>
+    </button>
+    <div className="fleet-type-actions"><button className="text-action" onClick={onView}>{selected ? 'Ocultar unidades' : 'Ver unidades'} <span>→</span></button><button className="fleet-add-unit" onClick={onAdd}><Plus size={14} /> Agregar unidad</button></div>
   </>;
 }
 
