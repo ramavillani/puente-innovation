@@ -1,36 +1,49 @@
-# Gestión de Transporte — Turismo El Puente
+# Sistema de Gestión Integral de Transporte — Turismo El Puente
 
-Base de la aplicación interna para centralizar la operación. La interfaz implementa el acceso inicial y muestra el rol autenticado. Los módulos operativos todavía no están implementados y no se muestran métricas ni viajes ficticios. La identidad visual usa azul profundo y rojo.
+Aplicación interna para centralizar la operación de Turismo El Puente. La Fase 1 (acceso, autenticación y despliegue) está publicada. La etapa de clientes ya cuenta con API y pantalla para alta, edición, búsqueda y activación.
 
 ## Arquitectura
 
-- `backend/`: Java 21, Spring Boot 4, API REST, persistencia JPA, PostgreSQL, migraciones Flyway, validación, Spring Security, JWT y OpenAPI.
-- `frontend/`: React + TypeScript + Vite + Tailwind CSS 4. Vite deriva `/api` al backend durante desarrollo.
-- PostgreSQL es el almacén persistente. Las migraciones iniciales agregan usuarios, roles y una tabla base de auditoría; las siguientes etapas incorporarán clientes, flota, conductores, cotizaciones, servicios y novedades.
+- `backend/`: Java 21, Spring Boot 4, API REST, JPA, PostgreSQL, Flyway, Spring Security y JWT.
+- `frontend/`: React, TypeScript, Vite y Tailwind CSS 4. Un servidor Node entrega los recursos y deriva `/api` al backend.
+- `pom.xml`: Maven configura Java 21 y las carpetas de fuentes del backend.
+- `.railway/railway.ts`: servicios `backend` y `frontend`, conectados a GitHub `main`.
+- Neon es la base PostgreSQL persistente. Las migraciones agregan usuarios, roles, auditoría y clientes.
 
-Relaciones objetivo: usuario ↔ roles; cliente → cotizaciones y servicios; cotización → servicio opcional; servicio → paradas, vehículo, conductor y novedades; vehículo → tipo, documentos y mantenimientos; cambios → auditoría. Se aplicarán restricciones e índices y las validaciones de solapamiento/capacidad estarán en servicios de negocio.
+## Módulo de clientes
 
-## Requisitos y puesta en marcha local
+Los roles `ADMIN` y `OPERADOR` pueden consultar y administrar clientes. Cada registro admite nombre o razón social (obligatorio), persona de contacto, email, teléfono, CUIT o ID fiscal (único si se informa) y notas. Los registros se pueden activar o desactivar; no se eliminan para preservar el historial.
 
-Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
+- `GET /api/clients?search=texto`: lista y búsqueda por nombre, contacto, email, teléfono o CUIT.
+- `POST /api/clients`: crea un cliente.
+- `PUT /api/clients/{id}`: edita sus datos.
+- `PATCH /api/clients/{id}/status`: cambia `{ "active": true|false }`.
 
-1. Crear la base `puente` y configurar `DATABASE_URL`, `DATABASE_USERNAME` y `DATABASE_PASSWORD`.
-2. Configurar `JWT_SECRET` con al menos 32 bytes aleatorios. Para crear el administrador inicial, configurar `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (mínimo 12 caracteres) y opcionalmente `BOOTSTRAP_ADMIN_NAME`. El bootstrap crea la cuenta solo si ese email todavía no existe; las variables de bootstrap se pueden quitar luego.
+La interfaz está en la sección **Clientes** del menú superior. No incluye registros ficticios.
+
+## Configuración local
+
+Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
+
+1. Crear una base PostgreSQL y configurar `DATABASE_URL`, `DATABASE_USERNAME` y `DATABASE_PASSWORD`.
+2. Configurar `JWT_SECRET` con al menos 32 bytes aleatorios. Para crear el administrador inicial, configurar `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (mínimo 12 caracteres) y opcionalmente `BOOTSTRAP_ADMIN_NAME`.
 3. Desde la raíz ejecutar `mvn spring-boot:run`.
-4. En otra terminal, ejecutar `cd frontend && npm ci && npm run dev`.
+4. En otra terminal ejecutar `cd frontend && npm ci && npm run dev`.
 5. API de salud: `http://localhost:8080/api/health`; OpenAPI: `/swagger-ui/index.html`; frontend: puerto que indique Vite (por defecto 5173).
 
-`POST /api/auth/login` recibe `{ "email": "...", "password": "..." }` y devuelve un access token Bearer con vencimiento. `GET /api/auth/me` devuelve la identidad autenticada. `GET /api/users` y `POST /api/users` requieren rol ADMIN; la creación acepta nombre, email, contraseña y roles. `PATCH /api/users/{id}/status` habilita o deshabilita una cuenta. Las contraseñas se guardan con BCrypt. No se crea ningún usuario ni credencial predeterminada.
+`POST /api/auth/login` recibe `{ "email": "...", "password": "..." }` y devuelve un token Bearer. `GET /api/auth/me` devuelve la identidad autenticada. La administración de usuarios requiere el rol `ADMIN`. Las contraseñas se guardan con BCrypt.
 
-La interfaz conserva el token en `sessionStorage`, lo elimina al cerrar sesión y vuelve a validar `/api/auth/me` al recargar la pestaña. El secret JWT y las contraseñas de base de datos deben mantenerse fuera del repositorio. Configurar una clave segura distinta antes de cualquier despliegue.
+## Railway
 
-La compilación del frontend se verificó con `npm ci && npm run build`. El backend compiló las 17 clases con Java 21. En esta instancia Maven necesita el proxy del entorno y el JDK expone `jdk.compiler` sin el binario `javac`; por eso se compiló con un wrapper temporal, el proxy en `/tmp/puente-maven-settings.xml` y `source/target=21`. El `pom.xml` apunta explícitamente a las carpetas `backend/src/main/...`. El arranque funcional sigue pendiente de que esta instancia reciba las variables de Neon y JWT y pueda conectarse a la base.
+- Frontend: https://frontend-production-7b9c23af.up.railway.app
+- Backend health: https://backend-production-e84f580d.up.railway.app/api/health
+- Ambos servicios despliegan desde `main`. Las variables de Neon y JWT se administran en Railway, fuera del repositorio.
 
-## Etapas
+## Roadmap
 
-1. Base técnica, modelo y autenticación/roles (en implementación).
-2. Clientes, flota y conductores.
+1. Base técnica, modelo inicial, autenticación y roles — completado.
+2. Clientes — completado; flota y conductores — siguiente.
 3. Cotizaciones y servicios.
-4. Calendario y asignación con validación de disponibilidad.
+4. Calendario y asignaciones con validación de disponibilidad.
 5. Novedades, panel conectado a datos e informes.
-6. Pruebas, documentación y preparación para despliegue.
+6. Verificación de flujos, documentación y preparación para operación.

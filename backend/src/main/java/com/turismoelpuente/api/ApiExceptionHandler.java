@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,6 +17,8 @@ public class ApiExceptionHandler {
     ResponseEntity<?> unauthorized() { return error(HttpStatus.UNAUTHORIZED, "Credenciales inválidas"); }
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<?> conflict(IllegalArgumentException ex) { return error(HttpStatus.CONFLICT, ex.getMessage()); }
+    @ExceptionHandler(EntityNotFoundException.class)
+    ResponseEntity<?> notFound(EntityNotFoundException ex) { return error(HttpStatus.NOT_FOUND, ex.getMessage()); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> validation(MethodArgumentNotValidException ex) {
         var fields = ex.getBindingResult().getFieldErrors().stream().collect(java.util.stream.Collectors.toMap(
