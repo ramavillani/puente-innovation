@@ -2,13 +2,14 @@ import { Activity, BusFront, CalendarDays, Check, ChevronDown, ClipboardList, Ke
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, getCurrentUser, getToken, listClients, listUsers, Role, saveToken, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User } from './auth';
 import { FleetPage } from './FleetPages';
+import { QuotesPage } from './QuotesPage';
 import { ServicesPage } from './ServicesPage';
 
-type Page = 'inicio' | 'clientes' | 'servicios' | 'flota' | 'configuracion' | 'usuarios';
+type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
   { icon: LayoutDashboard, name: 'Inicio', page: 'inicio', enabled: true },
   { icon: Users, name: 'Clientes', page: 'clientes', enabled: true },
-  { icon: ClipboardList, name: 'Cotizaciones', enabled: false },
+  { icon: ClipboardList, name: 'Cotizaciones', page: 'cotizaciones', enabled: true },
   { icon: CalendarDays, name: 'Servicios', page: 'servicios', enabled: true },
   { icon: BusFront, name: 'Flota', page: 'flota', enabled: true },
   { icon: MapPinned, name: 'Operativa', enabled: false },
@@ -44,7 +45,7 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
       {nav.map(({ icon: Icon, name, page: target, enabled }) => {
-        const available = enabled && (target !== 'clientes' && target !== 'flota' && target !== 'servicios' || canManageClients);
+        const available = enabled && (target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
           key={name}
@@ -97,8 +98,8 @@ function HomePage({ user }: { user: User }) {
       <p>Seguimos incorporando herramientas con información real de la empresa.</p>
     </section>
     <div className="module-grid">
-      <article className="module-card"><div className="module-icon"><ClipboardList size={20} /></div><span className="module-index">04</span><h3>Cotizaciones</h3><p>Solicitudes, seguimiento y conversión a servicio.</p><span className="module-state">Siguiente</span></article>
-      <article className="module-card"><div className="module-icon"><BusFront size={20} /></div><span className="module-index">05</span><h3>Asignación operativa</h3><p>Vehículos y conductores con control de disponibilidad.</p><span className="module-state">Planificado</span></article>
+      <article className="module-card"><div className="module-icon"><ClipboardList size={20} /></div><span className="module-index">04</span><h3>Cotizaciones</h3><p>Solicitudes, seguimiento y conversión a servicio.</p><span className="module-state">Disponible</span></article>
+      <article className="module-card"><div className="module-icon"><BusFront size={20} /></div><span className="module-index">05</span><h3>Asignación operativa</h3><p>Vehículos y conductores con control de disponibilidad antes de iniciar.</p><span className="module-state">Disponible</span></article>
       <article className="module-card"><div className="module-icon"><MapPinned size={20} /></div><span className="module-index">06</span><h3>Novedades e informes</h3><p>Seguimiento de servicios e indicadores de operación.</p><span className="module-state">Planificado</span></article>
     </div>
   </>;
@@ -320,6 +321,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const content = page === 'clientes' ? <ClientsPage />
       : page === 'flota' ? <FleetPage />
         : page === 'servicios' ? <ServicesPage />
+          : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => setPage('servicios')} />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} />;

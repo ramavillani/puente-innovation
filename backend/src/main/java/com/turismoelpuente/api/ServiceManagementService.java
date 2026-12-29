@@ -7,6 +7,9 @@ import com.turismoelpuente.driver.DriverRepository;
 import com.turismoelpuente.fleet.VehicleEntity;
 import com.turismoelpuente.fleet.VehicleRepository;
 import com.turismoelpuente.fleet.VehicleStatus;
+import com.turismoelpuente.quote.QuoteEntity;
+import com.turismoelpuente.quote.QuoteRepository;
+import com.turismoelpuente.quote.QuoteStatus;
 import com.turismoelpuente.service.ServiceEntity;
 import com.turismoelpuente.service.ServiceRepository;
 import com.turismoelpuente.service.ServiceStatus;
@@ -17,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.turismoelpuente.api.ServiceDtos.*;
@@ -29,10 +33,11 @@ public class ServiceManagementService {
     private final UserRepository users;
     private final VehicleRepository vehicles;
     private final DriverRepository drivers;
+    private final QuoteRepository quotes;
     private final AuditLogService audit;
     public ServiceManagementService(ServiceRepository services, ClientRepository clients, UserRepository users,
-                                    VehicleRepository vehicles, DriverRepository drivers, AuditLogService audit) {
-        this.services = services; this.clients = clients; this.users = users; this.vehicles = vehicles; this.drivers = drivers; this.audit = audit;
+                                    VehicleRepository vehicles, DriverRepository drivers, QuoteRepository quotes, AuditLogService audit) {
+        this.services = services; this.clients = clients; this.users = users; this.vehicles = vehicles; this.drivers = drivers; this.quotes = quotes; this.audit = audit;
     }
     @Transactional(readOnly = true)
     public List<ServiceResponse> list(LocalDate from, LocalDate to, String search, ServiceStatus status) {
@@ -47,24 +52,34 @@ public class ServiceManagementService {
         UserEntity actor = actor(actorEmail);
         Fields fields = fields(request);
         Assignment assignment = assignment(request, 0L);
+        QuoteEntity quote = quote(request, null);
         validateBeforeStart(request.status(), assignment);
         ServiceEntity service = services.save(new ServiceEntity(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(),
                 fields.origin(), fields.destination(), fields.intermediateStops(), request.passengerCount(), request.luggageCount(),
                 fields.requestedUnitType(), request.quotedAmount(), fields.currency(), request.status(), fields.observations(),
-                assignment.vehicle(), assignment.driver(), actor));
+                assignment.vehicle(), assignment.driver(), quote, actor));
+        if (quote != null) {
+            quote.convertToService(service.getId(), actor);
+            audit.record(actorEmail, "CONVERTED_TO_SERVICE", "QUOTE", quote.getId());
+        }
         audit.record(actorEmail, "CREATED", "SERVICE", service.getId());
         return response(service);
     }
     public ServiceResponse update(long id, ServiceRequest request, String actorEmail) {
         validateTimes(request.startsAt(), request.endsAt());
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
+        if (service.getQuote() != null && !Objects.equals(request.quoteId(), service.getQuote().getId())) {
+            throw new IllegalArgumentException("No se puede desvincular ni reemplazar la cotización de origen");
+        }
         ClientEntity client = clients.findById(request.clientId()).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
         Fields fields = fields(request);
         Assignment assignment = assignment(request, id);
+        QuoteEntity quote = quote(request, id);
         validateBeforeStart(request.status(), assignment);
         service.update(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(), fields.origin(), fields.destination(),
                 fields.intermediateStops(), request.passengerCount(), request.luggageCount(), fields.requestedUnitType(), request.quotedAmount(),
-                fields.currency(), request.status(), fields.observations(), assignment.vehicle(), assignment.driver(), actor(actorEmail));
+                fields.currency(), request.status(), fields.observations(), assignment.vehicle(), assignment.driver(), quote, actor(actorEmail));
+        if (quote != null) quote.convertToService(id, actor(actorEmail));
         audit.record(actorEmail, "UPDATED", "SERVICE", id);
         return response(service);
     }
@@ -108,6 +123,15 @@ public class ServiceManagementService {
         }
         return new Assignment(vehicle, driver);
     }
+    private QuoteEntity quote(ServiceRequest request, Long serviceId) {
+        if (request.quoteId() == null) return null;
+        QuoteEntity quote = quotes.findByIdForUpdate(request.quoteId()).orElseThrow(() -> new EntityNotFoundException("Cotización no encontrada"));
+        if (quote.getStatus() != QuoteStatus.ACEPTADA) throw new IllegalArgumentException("El servicio debe provenir de una cotización aceptada");
+        if (quote.getConvertedServiceId() != null && !quote.getConvertedServiceId().equals(serviceId)) {
+            throw new IllegalArgumentException("La cotización ya fue convertida en otro servicio");
+        }
+        return quote;
+    }
     private static void validateBeforeStart(ServiceStatus status, Assignment assignment) {
         if (status == ServiceStatus.EN_CURSO && (assignment.vehicle() == null || assignment.driver() == null)) {
             throw new IllegalArgumentException("Antes de iniciar el viaje, asigná un vehículo y un conductor");
@@ -126,6 +150,8 @@ public class ServiceManagementService {
                 service.getAssignedVehicle() == null ? null : service.getAssignedVehicle().getRegistration(),
                 service.getAssignedDriver() == null ? null : service.getAssignedDriver().getId(),
                 service.getAssignedDriver() == null ? null : service.getAssignedDriver().getFullName(),
+                service.getQuote() == null ? null : service.getQuote().getId(),
+                service.getQuote() == null ? null : "C-" + String.format(Locale.ROOT, "%05d", service.getQuote().getId()),
                 service.getQuotedAmount(), service.getCurrency(), service.getStatus(), service.getObservations(),
                 service.getCreatedAt(), service.getUpdatedAt(), service.getCreatedByName(), service.getUpdatedByName());
     }

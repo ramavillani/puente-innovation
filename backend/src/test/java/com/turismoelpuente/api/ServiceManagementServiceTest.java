@@ -3,6 +3,7 @@ package com.turismoelpuente.api;
 import com.turismoelpuente.client.ClientRepository;
 import com.turismoelpuente.driver.DriverRepository;
 import com.turismoelpuente.fleet.VehicleRepository;
+import com.turismoelpuente.quote.QuoteRepository;
 import com.turismoelpuente.service.ServiceRepository;
 import com.turismoelpuente.user.UserRepository;
 import java.time.LocalDateTime;
@@ -21,13 +22,14 @@ class ServiceManagementServiceTest {
     @Mock UserRepository users;
     @Mock VehicleRepository vehicles;
     @Mock DriverRepository drivers;
+    @Mock QuoteRepository quotes;
     @Mock AuditLogService audit;
     @InjectMocks ServiceManagementService service;
 
     @Test void rejectsEndTimeThatDoesNotFollowStart() {
         LocalDateTime startsAt = LocalDateTime.of(2026, 5, 12, 8, 0);
         var request = new ServiceDtos.ServiceRequest(1L, "Corporativo", com.turismoelpuente.service.TripType.IDA,
-                startsAt, startsAt, "Retiro", "Ezeiza", null, 4, 2, "Hiace", null, null, null,
+                startsAt, startsAt, "Retiro", "Ezeiza", null, 4, 2, "Hiace", null, null, null, null,
                 "ARS", com.turismoelpuente.service.ServiceStatus.PENDIENTE_ASIGNACION, null);
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
@@ -39,7 +41,7 @@ class ServiceManagementServiceTest {
     @Test void rejectsStartingTripWithoutVehicleAndDriver() {
         LocalDateTime startsAt = LocalDateTime.of(2026, 5, 12, 8, 0);
         var request = new ServiceDtos.ServiceRequest(1L, "Corporativo", com.turismoelpuente.service.TripType.IDA,
-                startsAt, startsAt.plusHours(2), "Retiro", "Ezeiza", null, 4, 2, "Hiace", null, null, null,
+                startsAt, startsAt.plusHours(2), "Retiro", "Ezeiza", null, 4, 2, "Hiace", null, null, null, null,
                 "ARS", com.turismoelpuente.service.ServiceStatus.EN_CURSO, null);
         var client = org.mockito.Mockito.mock(com.turismoelpuente.client.ClientEntity.class);
         var user = org.mockito.Mockito.mock(com.turismoelpuente.user.UserEntity.class);

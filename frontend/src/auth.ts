@@ -28,11 +28,22 @@ export type ServiceRecord = {
   id: number; number: string; clientId: number; clientName: string; serviceType: string; tripType: TripType; startsAt: string; endsAt: string;
   origin: string; destination: string; intermediateStops: string | null; passengerCount: number; luggageCount: number;
   requestedUnitType: string | null; assignedVehicleId: number | null; assignedVehicleRegistration: string | null;
-  assignedDriverId: number | null; assignedDriverName: string | null;
+  assignedDriverId: number | null; assignedDriverName: string | null; quoteId: number | null; quoteNumber: string | null;
   quotedAmount: number | null; currency: string; status: ServiceStatus; observations: string | null;
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
 };
-export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'quoteNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type QuoteSource = 'LLAMADA' | 'WHATSAPP' | 'EMAIL' | 'FORMULARIO_WEB' | 'CARGA_MANUAL';
+export type QuoteStatus = 'NUEVA' | 'EN_ANALISIS' | 'PRESUPUESTADA' | 'ENVIADA' | 'ACEPTADA' | 'RECHAZADA' | 'VENCIDA';
+export type QuoteRecord = {
+  id: number; number: string; clientId: number; clientName: string; source: QuoteSource; serviceType: string;
+  tripType: TripType; startsAt: string; endsAt: string; origin: string; destination: string; intermediateStops: string | null;
+  passengerCount: number; luggageCount: number; requestedUnitType: string | null; quotedAmount: number | null; currency: string;
+  commercialTerms: string | null; validUntil: string | null; status: QuoteStatus; internalObservations: string | null;
+  convertedServiceId: number | null; convertedServiceNumber: string | null;
+  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+};
+export type QuoteInput = Omit<QuoteRecord, 'id' | 'number' | 'clientName' | 'convertedServiceId' | 'convertedServiceNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -79,5 +90,14 @@ export const listServices = (token: string, from: string, to: string, search = '
 export const createService = (token: string, data: ServiceInput) => request<ServiceRecord>('/services', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateService = (token: string, id: number, data: ServiceInput) => request<ServiceRecord>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const setServiceStatus = (token: string, id: number, status: ServiceStatus) => request<ServiceRecord>(`/services/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
+export const listQuotes = (token: string, search = '', status = '') => {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (status) params.set('status', status);
+  return request<QuoteRecord[]>(`/quotes${params.size ? `?${params.toString()}` : ''}`, {}, token);
+};
+export const createQuote = (token: string, data: QuoteInput) => request<QuoteRecord>('/quotes', { method: 'POST', body: JSON.stringify(data) }, token);
+export const updateQuote = (token: string, id: number, data: QuoteInput) => request<QuoteRecord>(`/quotes/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const convertQuote = (token: string, id: number) => request<QuoteRecord>(`/quotes/${id}/convert`, { method: 'POST' }, token);
 export const saveToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);

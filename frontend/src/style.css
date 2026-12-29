@@ -347,6 +347,23 @@ button { -webkit-tap-highlight-color: transparent; }
 .fleet-units-block > header > span { color: #7a8996; font-size: 9px; }
 .fleet-no-units { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #edf0f2; padding: 20px 16px; color: #718292; font-size: 10px; }
 .fleet-no-units .text-action { margin: 0; }
+.quotes-panel { overflow: hidden; }
+.quotes-table { min-width: 1040px; }
+.quotes-table td { white-space: normal; }
+.quotes-table td:nth-child(1), .quotes-table td:nth-child(3), .quotes-table td:nth-child(4), .quotes-table td:nth-child(5) { min-width: 105px; }
+.quotes-filter { height: 32px; min-width: 145px; border: 1px solid #e0e5e9; border-radius: 5px; padding: 0 8px; color: #465b6e; background: #fff; font-size: 9px; }
+.quote-status { display: inline-flex; align-items: center; border-radius: 99px; padding: 5px 8px; font-size: 8px; font-weight: 800; white-space: nowrap; }
+.quote-nueva { color: #42647f; background: #edf4f8; }
+.quote-en_analisis { color: #795410; background: #fff6e6; }
+.quote-presupuestada, .quote-enviada { color: #235d8b; background: #eaf4fb; }
+.quote-aceptada { color: #226744; background: #eaf7ee; }
+.quote-rechazada, .quote-vencida { color: #a3272f; background: #fff0f0; }
+.quote-success { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #dcebe2; padding: 10px 14px; color: #286a4b; background: #f1faf4; font-size: 9px; }
+.quote-success button { margin-left: auto; border: 0; padding: 5px 8px; color: #246342; background: transparent; font-size: 9px; font-weight: 800; cursor: pointer; }
+.quote-success button:hover { text-decoration: underline; }
+.quote-modal { width: min(100%, 780px); max-height: calc(100vh - 48px); overflow-y: auto; }
+.quote-modal .modal-header .eyebrow { display: flex; align-items: center; gap: 5px; }
+.quote-form-note { border: 1px solid #e5ebef; border-radius: 5px; padding: 9px 11px; color: #647789; background: #f7f9fa; font-size: 9px; }
 @media (max-width: 1000px) { .fleet-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .fleet-type-grid { grid-template-columns: 1fr; padding: 10px; } .fleet-type-visual { height: 175px; } .week-timeline { min-width: 830px; } .day-timeline { min-width: 420px; } .week-timeline-head, .week-timeline-body { grid-template-columns: 48px repeat(7, minmax(110px, 1fr)); } .day-timeline .week-timeline-head, .day-timeline .week-timeline-body { grid-template-columns: 48px minmax(340px, 1fr); } .week-time-axis > div { padding-right: 4px; font-size: 7px; } }
 

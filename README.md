@@ -38,10 +38,20 @@ La sección **Servicios** muestra por defecto el calendario mensual, con alterna
 
 - `GET /api/services?from=2026-05-01&to=2026-05-31&search=texto&status=PROGRAMADO` — `search` y `status` son opcionales.
 - `POST /api/services` — crea un servicio asociado a un cliente y opcionalmente un vehículo y conductor.
+- Una cotización aceptada se vincula desde ambos registros al convertirse; el servicio conserva el número de cotización de origen.
 - `PUT /api/services/{id}` — edita los datos y asignaciones del servicio.
 - `PATCH /api/services/{id}/status` — cambia el estado.
 
 La API valida que la finalización estimada sea posterior al inicio y que el cliente exista. Para iniciar un viaje se requieren vehículo y conductor. La asignación valida capacidad, estado del vehículo, estado y vigencia de licencia del conductor, y evita superponer servicios activos para cualquiera de los dos recursos.
+
+## Cotizaciones
+
+ADMIN y OPERADOR pueden registrar solicitudes que ingresan por llamada, WhatsApp, email, formulario web o carga manual. Cada cotización se asocia a un cliente y conserva recorrido, fechas, pasajeros, equipaje, unidad solicitada, importe, moneda, condiciones comerciales, vigencia y observaciones internas. El importe se carga manualmente; no se aplica una tarifa calculada.
+
+- Estados: nueva, en análisis, presupuestada, enviada, aceptada, rechazada y vencida. Las cotizaciones abiertas con vigencia pasada se marcan vencidas.
+- `GET /api/quotes?search=texto&status=ENVIADA`, `POST /api/quotes`, `PUT /api/quotes/{id}`.
+- `POST /api/quotes/{id}/convert` convierte una cotización aceptada en un servicio pendiente de asignación y guarda el vínculo entre ambos registros.
+- Las altas, ediciones, vencimientos y conversiones quedan registradas en `audit_logs`.
 
 ## Configuración local
 
@@ -65,7 +75,8 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 
 1. Base técnica, modelo inicial, autenticación y roles — completado.
 2. Clientes, vehículos y conductores — completado.
-3. Servicios con calendario mensual, semanal por horario, diario y lista — implementado; cotizaciones y conversión a servicio pendientes.
-4. Asignaciones, validación de capacidad y disponibilidad — implementado; cotizaciones pendientes.
-5. Novedades, panel conectado a datos e informes.
-6. Verificación de flujos, documentación y preparación para operación.
+3. Servicios con calendario mensual, semanal por horario, diario y lista — implementado.
+4. Cotizaciones y conversión a servicio — implementado; importes manuales hasta definir las reglas de tarifa.
+5. Asignaciones, validación de capacidad y disponibilidad — implementado.
+6. Novedades, panel conectado a datos e informes.
+7. Verificación de flujos, documentación y preparación para operación.

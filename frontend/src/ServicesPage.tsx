@@ -44,7 +44,7 @@ const localDateTimeInput = (date: Date) => `${dateKey(date)}T${String(date.getHo
 const defaultInput = (): ServiceInput => {
   const start = new Date(); start.setMinutes(0, 0, 0); start.setHours(start.getHours() + 1);
   const end = new Date(start); end.setHours(end.getHours() + 2);
-  return { clientId: 0, serviceType: '', tripType: 'IDA', startsAt: localDateTimeInput(start), endsAt: localDateTimeInput(end), origin: '', destination: '', intermediateStops: '', passengerCount: 1, luggageCount: 0, requestedUnitType: '', assignedVehicleId: null, assignedDriverId: null, quotedAmount: null, currency: 'ARS', status: 'PENDIENTE_ASIGNACION', observations: '' };
+  return { clientId: 0, serviceType: '', tripType: 'IDA', startsAt: localDateTimeInput(start), endsAt: localDateTimeInput(end), origin: '', destination: '', intermediateStops: '', passengerCount: 1, luggageCount: 0, requestedUnitType: '', assignedVehicleId: null, assignedDriverId: null, quoteId: null, quotedAmount: null, currency: 'ARS', status: 'PENDIENTE_ASIGNACION', observations: '' };
 };
 
 export function ServicesPage() {
@@ -98,7 +98,7 @@ export function ServicesPage() {
     setDraft({ clientId: service.clientId, serviceType: service.serviceType, tripType: service.tripType, startsAt: service.startsAt,
       endsAt: service.endsAt, origin: service.origin, destination: service.destination, intermediateStops: service.intermediateStops ?? '',
       passengerCount: service.passengerCount, luggageCount: service.luggageCount, requestedUnitType: service.requestedUnitType ?? '',
-      assignedVehicleId: service.assignedVehicleId, assignedDriverId: service.assignedDriverId,
+      assignedVehicleId: service.assignedVehicleId, assignedDriverId: service.assignedDriverId, quoteId: service.quoteId,
       quotedAmount: service.quotedAmount, currency: service.currency, status: service.status, observations: service.observations ?? '' });
     setError(''); setModal(true);
   }
@@ -240,7 +240,7 @@ function ServiceList({ services, onSelect }: { services: ServiceRecord[]; onSele
     <span className="service-list-date"><strong>{fmt(parseDateKey(service.startsAt.slice(0, 10)), { day: '2-digit' })}</strong><small>{fmt(parseDateKey(service.startsAt.slice(0, 10)), { month: 'short' })}</small></span>
     <span className="service-list-time">{timeLabel(service.startsAt)}<small>hasta {timeLabel(service.endsAt)}</small></span>
     <span className="service-list-main"><strong>{service.clientName}</strong><small>{service.origin} → {service.destination}</small></span>
-    <span className="service-list-details">{service.serviceType}<small>{service.passengerCount} pasajeros · {service.assignedVehicleRegistration || service.requestedUnitType || 'Unidad pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small></span>
+    <span className="service-list-details">{service.serviceType}<small>{service.quoteNumber ? `${service.quoteNumber} · ` : ''}{service.passengerCount} pasajeros · {service.assignedVehicleRegistration || service.requestedUnitType || 'Unidad pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small></span>
     <span className={`service-status status-${service.status.toLowerCase()}`}>{statusLabel(service.status)}</span><Pencil size={15} />
   </button>)}</div>;
 }

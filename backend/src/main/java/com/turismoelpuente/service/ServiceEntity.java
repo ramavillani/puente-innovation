@@ -3,6 +3,7 @@ package com.turismoelpuente.service;
 import com.turismoelpuente.client.ClientEntity;
 import com.turismoelpuente.driver.DriverEntity;
 import com.turismoelpuente.fleet.VehicleEntity;
+import com.turismoelpuente.quote.QuoteEntity;
 import com.turismoelpuente.user.UserEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,6 +53,8 @@ public class ServiceEntity {
     private VehicleEntity assignedVehicle;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "assigned_driver_id")
     private DriverEntity assignedDriver;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "quote_id")
+    private QuoteEntity quote;
     @Column(name = "quoted_amount", precision = 14, scale = 2)
     private BigDecimal quotedAmount;
     @Column(nullable = false, length = 3)
@@ -74,12 +77,12 @@ public class ServiceEntity {
                          LocalDateTime endsAt, String origin, String destination, String intermediateStops,
                          int passengerCount, int luggageCount, String requestedUnitType, BigDecimal quotedAmount,
                          String currency, ServiceStatus status, String observations, VehicleEntity assignedVehicle,
-                         DriverEntity assignedDriver, UserEntity actor) {
+                         DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor) {
         this.client = client; this.serviceType = serviceType; this.tripType = tripType; this.startsAt = startsAt;
         this.endsAt = endsAt; this.origin = origin; this.destination = destination; this.intermediateStops = intermediateStops;
         this.passengerCount = passengerCount; this.luggageCount = luggageCount; this.requestedUnitType = requestedUnitType;
         this.quotedAmount = quotedAmount; this.currency = currency; this.status = status; this.observations = observations;
-        this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver;
+        this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver; this.quote = quote;
         this.createdBy = actor; this.updatedBy = actor;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
@@ -98,6 +101,7 @@ public class ServiceEntity {
     public String getRequestedUnitType() { return requestedUnitType; }
     public VehicleEntity getAssignedVehicle() { return assignedVehicle; }
     public DriverEntity getAssignedDriver() { return assignedDriver; }
+    public QuoteEntity getQuote() { return quote; }
     public BigDecimal getQuotedAmount() { return quotedAmount; }
     public String getCurrency() { return currency; }
     public ServiceStatus getStatus() { return status; }
@@ -110,12 +114,12 @@ public class ServiceEntity {
                        LocalDateTime endsAt, String origin, String destination, String intermediateStops,
                        int passengerCount, int luggageCount, String requestedUnitType, BigDecimal quotedAmount,
                        String currency, ServiceStatus status, String observations, VehicleEntity assignedVehicle,
-                       DriverEntity assignedDriver, UserEntity actor) {
+                       DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor) {
         this.client = client; this.serviceType = serviceType; this.tripType = tripType; this.startsAt = startsAt;
         this.endsAt = endsAt; this.origin = origin; this.destination = destination; this.intermediateStops = intermediateStops;
         this.passengerCount = passengerCount; this.luggageCount = luggageCount; this.requestedUnitType = requestedUnitType;
         this.quotedAmount = quotedAmount; this.currency = currency; this.status = status; this.observations = observations;
-        this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver;
+        this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver; this.quote = quote;
         this.updatedBy = actor;
     }
     public void setStatus(ServiceStatus status, UserEntity actor) { this.status = status; this.updatedBy = actor; }
