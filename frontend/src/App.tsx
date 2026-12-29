@@ -2,13 +2,14 @@ import { Activity, BusFront, CalendarDays, Check, ChevronDown, ClipboardList, Ke
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, getCurrentUser, getToken, listClients, listUsers, Role, saveToken, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User } from './auth';
 import { FleetPage } from './FleetPages';
+import { ServicesPage } from './ServicesPage';
 
-type Page = 'inicio' | 'clientes' | 'flota' | 'configuracion' | 'usuarios';
+type Page = 'inicio' | 'clientes' | 'servicios' | 'flota' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
   { icon: LayoutDashboard, name: 'Inicio', page: 'inicio', enabled: true },
   { icon: Users, name: 'Clientes', page: 'clientes', enabled: true },
   { icon: ClipboardList, name: 'Cotizaciones', enabled: false },
-  { icon: CalendarDays, name: 'Servicios', enabled: false },
+  { icon: CalendarDays, name: 'Servicios', page: 'servicios', enabled: true },
   { icon: BusFront, name: 'Flota', page: 'flota', enabled: true },
   { icon: MapPinned, name: 'Operativa', enabled: false },
   { icon: WalletCards, name: 'Reportes', enabled: false },
@@ -43,7 +44,7 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
       {nav.map(({ icon: Icon, name, page: target, enabled }) => {
-        const available = enabled && (target !== 'clientes' && target !== 'flota' || canManageClients);
+        const available = enabled && (target !== 'clientes' && target !== 'flota' && target !== 'servicios' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
           key={name}
@@ -85,9 +86,9 @@ function HomePage({ user }: { user: User }) {
     <section className="phase-card">
       <div className="phase-mark"><LockKeyhole size={23} /></div>
       <div className="phase-copy">
-        <div className="eyebrow">FASE 2 · CLIENTES Y FLOTA</div>
-        <h2>La operación empieza por conocer a cada cliente</h2>
-        <p>Administrá clientes, vehículos y conductores desde un solo lugar. Las unidades y las licencias se mantienen con sus capacidades, vencimientos y estados.</p>
+        <div className="eyebrow">GESTIÓN OPERATIVA</div>
+        <h2>Clientes, flota y servicios conectados</h2>
+        <p>Administrá clientes, mantené vehículos y conductores, y organizá los servicios en calendario mensual, semanal o diario.</p>
       </div>
       <div className="phase-number"><span>02</span><small>GESTIÓN</small></div>
     </section>
@@ -96,9 +97,9 @@ function HomePage({ user }: { user: User }) {
       <p>Seguimos incorporando herramientas con información real de la empresa.</p>
     </section>
     <div className="module-grid">
-      <article className="module-card"><div className="module-icon"><BusFront size={20} /></div><span className="module-index">02</span><h3>Flota y conductores</h3><p>Unidades, documentación y disponibilidad.</p><span className="module-state">Siguiente</span></article>
-      <article className="module-card"><div className="module-icon"><ClipboardList size={20} /></div><span className="module-index">03</span><h3>Cotizaciones y servicios</h3><p>Solicitudes, programación y operación.</p><span className="module-state">Planificado</span></article>
-      <article className="module-card"><div className="module-icon"><MapPinned size={20} /></div><span className="module-index">04</span><h3>Calendario operativo</h3><p>Asignaciones con validación de disponibilidad.</p><span className="module-state">Planificado</span></article>
+      <article className="module-card"><div className="module-icon"><ClipboardList size={20} /></div><span className="module-index">04</span><h3>Cotizaciones</h3><p>Solicitudes, seguimiento y conversión a servicio.</p><span className="module-state">Siguiente</span></article>
+      <article className="module-card"><div className="module-icon"><BusFront size={20} /></div><span className="module-index">05</span><h3>Asignación operativa</h3><p>Vehículos y conductores con control de disponibilidad.</p><span className="module-state">Planificado</span></article>
+      <article className="module-card"><div className="module-icon"><MapPinned size={20} /></div><span className="module-index">06</span><h3>Novedades e informes</h3><p>Seguimiento de servicios e indicadores de operación.</p><span className="module-state">Planificado</span></article>
     </div>
   </>;
 }
@@ -318,7 +319,8 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [page, setPage] = useState<Page>('inicio');
   const content = page === 'clientes' ? <ClientsPage />
       : page === 'flota' ? <FleetPage />
-        : page === 'configuracion' ? <SettingsPage />
+        : page === 'servicios' ? <ServicesPage />
+          : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} />;
   return <div className="app-shell">

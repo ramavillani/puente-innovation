@@ -32,7 +32,18 @@ Las secciones **Flota → Vehículos** y **Flota → Conductores** permiten a AD
 - `GET /api/vehicles?search=texto`, `POST /api/vehicles`, `PUT /api/vehicles/{id}`, `PATCH /api/vehicles/{id}/status`.
 - `GET /api/drivers?search=texto`, `POST /api/drivers`, `PUT /api/drivers/{id}`, `PATCH /api/drivers/{id}/status`.
 
-La disponibilidad por horario, los solapamientos y la asignación de unidades y conductores se validarán al implementar servicios y calendario.
+La asignación de unidades y conductores y sus validaciones de disponibilidad y solapamiento se incorporan en la siguiente etapa operativa.
+
+## Servicios
+
+La sección **Servicios** muestra por defecto el calendario mensual, con alternativas de semana y día, o una lista cronológica del mismo período. Permite navegar fechas, filtrar por estado y buscar por cliente, tipo o recorrido. ADMIN y OPERADOR pueden crear, editar y cambiar el estado de los servicios; cada cambio queda auditado. Los servicios nuevos parten pendientes de asignación.
+
+- `GET /api/services?from=2026-05-01&to=2026-05-31&search=texto&status=PROGRAMADO` — `search` y `status` son opcionales.
+- `POST /api/services` — crea un servicio asociado a un cliente.
+- `PUT /api/services/{id}` — edita los datos del servicio.
+- `PATCH /api/services/{id}/status` — cambia el estado.
+
+La API valida que la finalización estimada sea posterior al inicio y que el cliente exista. La asignación de vehículo y conductor, y la prevención de solapamientos, se agregan con la siguiente etapa operativa.
 
 ## Configuración local
 
@@ -56,7 +67,7 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 
 1. Base técnica, modelo inicial, autenticación y roles — completado.
 2. Clientes, vehículos y conductores — completado.
-3. Cotizaciones y servicios.
-4. Calendario y asignaciones con validación de disponibilidad.
+3. Servicios con calendario y lista — implementado; cotizaciones y conversión a servicio pendientes.
+4. Cotizaciones, asignaciones y validación de disponibilidad.
 5. Novedades, panel conectado a datos e informes.
 6. Verificación de flujos, documentación y preparación para operación.

@@ -22,6 +22,15 @@ export type Driver = {
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
 };
 export type DriverInput = Omit<Driver, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type ServiceStatus = 'PENDIENTE_ASIGNACION' | 'PROGRAMADO' | 'CONFIRMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO';
+export type TripType = 'IDA' | 'IDA_Y_VUELTA' | 'A_DISPOSICION';
+export type ServiceRecord = {
+  id: number; number: string; clientId: number; clientName: string; serviceType: string; tripType: TripType; startsAt: string; endsAt: string;
+  origin: string; destination: string; intermediateStops: string | null; passengerCount: number; luggageCount: number;
+  requestedUnitType: string | null; quotedAmount: number | null; currency: string; status: ServiceStatus; observations: string | null;
+  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+};
+export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -59,5 +68,13 @@ export const listDrivers = (token: string, search = '') => request<Driver[]>(`/d
 export const createDriver = (token: string, data: DriverInput) => request<Driver>('/drivers', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateDriver = (token: string, id: number, data: DriverInput) => request<Driver>(`/drivers/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const setDriverActive = (token: string, id: number, active: boolean) => request<Driver>(`/drivers/${id}/status`, { method: 'PATCH', body: JSON.stringify({ active }) }, token);
+export const listServices = (token: string, from: string, to: string, search = '', status = '') => {
+  const params = new URLSearchParams({ from, to });
+  if (search) params.set('search', search);
+  if (status) params.set('status', status);
+  return request<ServiceRecord[]>(`/services?${params.toString()}`, {}, token);
+};
+export const createService = (token: string, data: ServiceInput) => request<ServiceRecord>('/services', { method: 'POST', body: JSON.stringify(data) }, token);
+export const updateService = (token: string, id: number, data: ServiceInput) => request<ServiceRecord>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const saveToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);
