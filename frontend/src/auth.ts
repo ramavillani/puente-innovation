@@ -9,6 +9,19 @@ export type Client = {
 export type ClientInput = { type: ClientType; name: string; contactName: string; email: string; phone: string; taxId: string; notes: string };
 export type CreateUserInput = { email: string; password: string; fullName: string; roles: Role[] };
 export type UpdateUserInput = { fullName: string; roles: Role[] };
+export type VehicleStatus = 'DISPONIBLE' | 'ASIGNADO' | 'EN_SERVICIO' | 'MANTENIMIENTO' | 'FUERA_DE_SERVICIO';
+export type Vehicle = {
+  id: number; registration: string; unitType: string; brand: string | null; model: string | null; modelYear: number | null;
+  passengerCapacity: number; luggageCapacity: number; status: VehicleStatus; observations: string | null; documentation: string | null;
+  documentationExpiresAt: string | null; maintenanceInfo: string | null; createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+};
+export type VehicleInput = Omit<Vehicle, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type Driver = {
+  id: number; fullName: string; dni: string; phone: string | null; email: string | null; licenseNumber: string | null;
+  licenseCategory: string | null; licenseExpiresAt: string | null; active: boolean; observations: string | null;
+  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+};
+export type DriverInput = Omit<Driver, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -38,5 +51,13 @@ export const listClients = (token: string, search = '') => request<Client[]>(`/c
 export const createClient = (token: string, data: ClientInput) => request<Client>('/clients', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateClient = (token: string, id: number, data: ClientInput) => request<Client>(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const setClientActive = (token: string, id: number, active: boolean) => request<Client>(`/clients/${id}/status`, { method: 'PATCH', body: JSON.stringify({ active }) }, token);
+export const listVehicles = (token: string, search = '') => request<Vehicle[]>(`/vehicles${search ? `?search=${encodeURIComponent(search)}` : ''}`, {}, token);
+export const createVehicle = (token: string, data: VehicleInput) => request<Vehicle>('/vehicles', { method: 'POST', body: JSON.stringify(data) }, token);
+export const updateVehicle = (token: string, id: number, data: VehicleInput) => request<Vehicle>(`/vehicles/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const setVehicleStatus = (token: string, id: number, status: VehicleStatus) => request<Vehicle>(`/vehicles/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
+export const listDrivers = (token: string, search = '') => request<Driver[]>(`/drivers${search ? `?search=${encodeURIComponent(search)}` : ''}`, {}, token);
+export const createDriver = (token: string, data: DriverInput) => request<Driver>('/drivers', { method: 'POST', body: JSON.stringify(data) }, token);
+export const updateDriver = (token: string, id: number, data: DriverInput) => request<Driver>(`/drivers/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const setDriverActive = (token: string, id: number, active: boolean) => request<Driver>(`/drivers/${id}/status`, { method: 'PATCH', body: JSON.stringify({ active }) }, token);
 export const saveToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);

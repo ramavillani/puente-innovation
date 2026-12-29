@@ -1,0 +1,167 @@
+import { Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listVehicles, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
+
+const vehicleStatuses: { value: VehicleStatus; label: string }[] = [
+  { value: 'DISPONIBLE', label: 'Disponible' }, { value: 'ASIGNADO', label: 'Asignado' }, { value: 'EN_SERVICIO', label: 'En servicio' },
+  { value: 'MANTENIMIENTO', label: 'En mantenimiento' }, { value: 'FUERA_DE_SERVICIO', label: 'Fuera de servicio' },
+];
+const statusLabel = (status: VehicleStatus) => vehicleStatuses.find(item => item.value === status)?.label ?? status;
+const today = () => new Date().toISOString().slice(0, 10);
+const expired = (date: string | null) => Boolean(date && date < today());
+const emptyVehicle: VehicleInput = { registration: '', unitType: '', brand: '', model: '', modelYear: null, passengerCapacity: 1, luggageCapacity: 0, status: 'DISPONIBLE', observations: '', documentation: '', documentationExpiresAt: null, maintenanceInfo: '' };
+const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '' };
+
+export function FleetPage() {
+  const [tab, setTab] = useState<'vehicles' | 'drivers'>('vehicles');
+  return <>
+    <div className="breadcrumb"><span>OPERATIVA</span><b>/</b> FLOTA Y CONDUCTORES</div>
+    <div className="fleet-tabs" role="tablist" aria-label="Administración de flota">
+      <button className={tab === 'vehicles' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'vehicles'} onClick={() => setTab('vehicles')}>Vehículos</button>
+      <button className={tab === 'drivers' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'drivers'} onClick={() => setTab('drivers')}>Conductores</button>
+    </div>
+    {tab === 'vehicles' ? <VehiclesPage /> : <DriversPage />}
+  </>;
+}
+
+function VehiclesPage() {
+  const token = getToken() ?? '';
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [search, setSearch] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [modal, setModal] = useState(false);
+  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [draft, setDraft] = useState<VehicleInput>(emptyVehicle);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    listVehicles(token, search).then(rows => { if (!cancelled) { setVehicles(rows); setError(''); } })
+      .catch(failure => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'No se pudo cargar la flota.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [refresh, search, token]);
+  function openCreate() { setEditing(null); setDraft({ ...emptyVehicle }); setError(''); setModal(true); }
+  function openEdit(vehicle: Vehicle) {
+    setEditing(vehicle);
+    setDraft({ registration: vehicle.registration, unitType: vehicle.unitType, brand: vehicle.brand ?? '', model: vehicle.model ?? '', modelYear: vehicle.modelYear,
+      passengerCapacity: vehicle.passengerCapacity, luggageCapacity: vehicle.luggageCapacity, status: vehicle.status, observations: vehicle.observations ?? '',
+      documentation: vehicle.documentation ?? '', documentationExpiresAt: vehicle.documentationExpiresAt, maintenanceInfo: vehicle.maintenanceInfo ?? '' });
+    setError(''); setModal(true);
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    try {
+      if (editing) await updateVehicle(token, editing.id, draft); else await createVehicle(token, draft);
+      setModal(false); setRefresh(value => value + 1);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo guardar el vehículo.'); }
+    finally { setSaving(false); }
+  }
+  async function cycleStatus(vehicle: Vehicle) {
+    const next: VehicleStatus = vehicle.status === 'DISPONIBLE' ? 'MANTENIMIENTO' : 'DISPONIBLE';
+    try { await setVehicleStatus(token, vehicle.id, next); setRefresh(value => value + 1); setError(''); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo cambiar el estado.'); }
+  }
+  return <>
+    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo vehículo</button></section>
+    <section className="clients-panel">
+      <div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por patente, tipo, marca o modelo" aria-label="Buscar vehículos" /></label><span className="record-count">{vehicles.length} {vehicles.length === 1 ? 'vehículo' : 'vehículos'}</span></div>
+      {error && !modal && <div className="inline-error" role="alert">{error}</div>}
+      {loading ? <div className="table-empty">Cargando flota…</div> : vehicles.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay vehículos'}</strong><span>{search ? 'Probá con otra patente o tipo de unidad.' : 'Cargá la primera unidad para empezar a organizar la flota.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar vehículo <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table fleet-table">
+        <thead><tr><th>UNIDAD</th><th>TIPO</th><th>CAPACIDAD</th><th>ESTADO</th><th>DOCUMENTACIÓN</th><th>ACTUALIZADO POR</th><th aria-label="Acciones" /></tr></thead>
+        <tbody>{vehicles.map(vehicle => <tr key={vehicle.id}>
+          <td><strong>{vehicle.registration}</strong><small>{[vehicle.brand, vehicle.model, vehicle.modelYear].filter(Boolean).join(' ') || 'Marca y modelo pendientes'}</small></td>
+          <td>{vehicle.unitType}</td><td>{vehicle.passengerCapacity} pasajeros · {vehicle.luggageCapacity} equipajes</td>
+          <td><span className={`client-status ${vehicle.status === 'DISPONIBLE' ? 'active-status' : 'inactive-status'}`}><i />{statusLabel(vehicle.status)}</span></td>
+          <td>{vehicle.documentationExpiresAt ? <span className={expired(vehicle.documentationExpiresAt) ? 'expiry-alert' : ''}>{expired(vehicle.documentationExpiresAt) ? 'Vencida · ' : 'Vence · '}{vehicle.documentationExpiresAt}</span> : 'Sin fecha cargada'}</td>
+          <td>{vehicle.updatedBy || '—'}</td><td><div className="row-actions"><button title="Editar vehículo" aria-label={`Editar ${vehicle.registration}`} onClick={() => openEdit(vehicle)}><Pencil size={15} /></button><button title={vehicle.status === 'MANTENIMIENTO' ? 'Marcar disponible' : vehicle.status === 'DISPONIBLE' ? 'Enviar a mantenimiento' : 'El estado se cambia desde Editar'} aria-label={`Cambiar estado de ${vehicle.registration}`} disabled={vehicle.status !== 'DISPONIBLE' && vehicle.status !== 'MANTENIMIENTO'} onClick={() => cycleStatus(vehicle)}><Power size={15} /></button></div></td>
+        </tr>)}</tbody>
+      </table></div>}
+    </section>
+    <footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Flota <b>·</b> Capacidades por unidad</span></footer>
+    {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal fleet-modal" role="dialog" aria-modal="true" aria-labelledby="vehicle-form-title">
+      <header className="modal-header"><div><div className="eyebrow">DATOS DE LA UNIDAD</div><h2 id="vehicle-form-title">{editing ? 'Editar vehículo' : 'Nuevo vehículo'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
+      <form onSubmit={save} className="client-form">
+        <label className="form-field">Patente<input autoFocus value={draft.registration} onChange={event => setDraft({ ...draft, registration: event.target.value.toUpperCase() })} required maxLength={12} /></label>
+        <label className="form-field">Tipo de unidad<input value={draft.unitType} onChange={event => setDraft({ ...draft, unitType: event.target.value })} list="vehicle-types" required maxLength={60} placeholder="Bus 46, Minibus…" /><datalist id="vehicle-types"><option>Bus 46</option><option>Bus 37</option><option>Minibus</option><option>Sprinter</option><option>Hiace</option></datalist></label>
+        <label className="form-field">Marca<input value={draft.brand ?? ''} onChange={event => setDraft({ ...draft, brand: event.target.value })} maxLength={80} /></label>
+        <label className="form-field">Modelo<input value={draft.model ?? ''} onChange={event => setDraft({ ...draft, model: event.target.value })} maxLength={100} /></label>
+        <label className="form-field">Año<input type="number" value={draft.modelYear ?? ''} onChange={event => setDraft({ ...draft, modelYear: event.target.value ? Number(event.target.value) : null })} min={1950} max={2100} /></label>
+        <label className="form-field">Capacidad de pasajeros<input type="number" value={draft.passengerCapacity} onChange={event => setDraft({ ...draft, passengerCapacity: Number(event.target.value) })} min={1} required /></label>
+        <label className="form-field">Capacidad de equipaje<input type="number" value={draft.luggageCapacity} onChange={event => setDraft({ ...draft, luggageCapacity: Number(event.target.value) })} min={0} required /></label>
+        <label className="form-field">Estado<select value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as VehicleStatus })}>{vehicleStatuses.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
+        <label className="form-field full-field">Documentación<input value={draft.documentation ?? ''} onChange={event => setDraft({ ...draft, documentation: event.target.value })} maxLength={500} placeholder="Seguro, VTV, habilitación…" /></label>
+        <label className="form-field">Vencimiento de documentación<input type="date" value={draft.documentationExpiresAt ?? ''} onChange={event => setDraft({ ...draft, documentationExpiresAt: event.target.value || null })} /></label>
+        <label className="form-field">Notas de mantenimiento<input value={draft.maintenanceInfo ?? ''} onChange={event => setDraft({ ...draft, maintenanceInfo: event.target.value })} maxLength={1500} /></label>
+        <label className="form-field full-field">Observaciones<textarea value={draft.observations ?? ''} onChange={event => setDraft({ ...draft, observations: event.target.value })} maxLength={1500} rows={2} /></label>
+        {error && <p className="login-error full-field" role="alert">{error}</p>}
+        <div className="form-actions full-field"><button type="button" className="cancel-button" onClick={() => !saving && setModal(false)}>Cancelar</button><button className="primary save-button" disabled={saving}>{saving ? 'Guardando…' : <><Check size={15} /> Guardar vehículo</>}</button></div>
+      </form>
+    </section></div>}
+  </>;
+}
+
+function DriversPage() {
+  const token = getToken() ?? '';
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [search, setSearch] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [modal, setModal] = useState(false);
+  const [editing, setEditing] = useState<Driver | null>(null);
+  const [draft, setDraft] = useState<DriverInput>(emptyDriver);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    listDrivers(token, search).then(rows => { if (!cancelled) { setDrivers(rows); setError(''); } })
+      .catch(failure => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'No se pudo cargar la lista de conductores.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [refresh, search, token]);
+  function openCreate() { setEditing(null); setDraft({ ...emptyDriver }); setError(''); setModal(true); }
+  function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '' }); setError(''); setModal(true); }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    try {
+      if (editing) await updateDriver(token, editing.id, draft); else await createDriver(token, draft);
+      setModal(false); setRefresh(value => value + 1);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo guardar el conductor.'); }
+    finally { setSaving(false); }
+  }
+  async function toggleActive(driver: Driver) {
+    try { await setDriverActive(token, driver.id, !driver.active); setRefresh(value => value + 1); setError(''); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo cambiar el estado.'); }
+  }
+  return <>
+    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> PERSONAL OPERATIVO</div><h1>Conductores</h1><p>Datos de contacto y vigencia de licencias.</p></div><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo conductor</button></section>
+    <section className="clients-panel"><div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, DNI, teléfono o licencia" aria-label="Buscar conductores" /></label><span className="record-count">{drivers.length} {drivers.length === 1 ? 'conductor' : 'conductores'}</span></div>
+      {error && !modal && <div className="inline-error" role="alert">{error}</div>}
+      {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table fleet-table"><thead><tr><th>CONDUCTOR</th><th>DNI</th><th>LICENCIA</th><th>VENCIMIENTO</th><th>CONTACTO</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead><tbody>{drivers.map(driver => <tr key={driver.id} className={driver.active ? '' : 'inactive-row'}>
+        <td><strong>{driver.fullName}</strong><small>{driver.observations || `Actualizado por ${driver.updatedBy ?? '—'}`}</small></td><td>{driver.dni}</td><td>{[driver.licenseNumber, driver.licenseCategory].filter(Boolean).join(' · ') || '—'}</td>
+        <td>{driver.licenseExpiresAt ? <span className={expired(driver.licenseExpiresAt) ? 'expiry-alert' : ''}>{expired(driver.licenseExpiresAt) ? 'Vencida · ' : ''}{driver.licenseExpiresAt}</span> : 'Sin fecha cargada'}</td>
+        <td>{driver.phone || driver.email || '—'}</td><td><span className={driver.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{driver.active ? 'Activo' : 'Inactivo'}</span></td>
+        <td><div className="row-actions"><button title="Editar conductor" aria-label={`Editar ${driver.fullName}`} onClick={() => openEdit(driver)}><Pencil size={15} /></button><button title={driver.active ? 'Desactivar conductor' : 'Activar conductor'} aria-label={`${driver.active ? 'Desactivar' : 'Activar'} ${driver.fullName}`} onClick={() => toggleActive(driver)}><Power size={15} /></button></div></td>
+      </tr>)}</tbody></table></div>}
+    </section><footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Conductores <b>·</b> Licencias y datos personales</span></footer>
+    {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="driver-form-title">
+      <header className="modal-header"><div><div className="eyebrow">DATOS DEL CONDUCTOR</div><h2 id="driver-form-title">{editing ? 'Editar conductor' : 'Nuevo conductor'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
+      <form onSubmit={save} className="client-form">
+        <label className="form-field full-field">Nombre y apellido<input autoFocus value={draft.fullName} onChange={event => setDraft({ ...draft, fullName: event.target.value })} required maxLength={160} /></label>
+        <label className="form-field">DNI<input value={draft.dni} onChange={event => setDraft({ ...draft, dni: event.target.value })} required maxLength={20} /></label>
+        <label className="form-field">Teléfono<input type="tel" value={draft.phone ?? ''} onChange={event => setDraft({ ...draft, phone: event.target.value })} maxLength={40} /></label>
+        <label className="form-field">Email<input type="email" value={draft.email ?? ''} onChange={event => setDraft({ ...draft, email: event.target.value })} maxLength={254} /></label>
+        <label className="form-field">Número de licencia<input value={draft.licenseNumber ?? ''} onChange={event => setDraft({ ...draft, licenseNumber: event.target.value })} maxLength={40} /></label>
+        <label className="form-field">Categoría de licencia<input value={draft.licenseCategory ?? ''} onChange={event => setDraft({ ...draft, licenseCategory: event.target.value })} maxLength={60} /></label>
+        <label className="form-field">Vencimiento de licencia<input type="date" value={draft.licenseExpiresAt ?? ''} onChange={event => setDraft({ ...draft, licenseExpiresAt: event.target.value || null })} /></label>
+        <label className="form-field">Estado<select value={draft.active ? 'true' : 'false'} onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+        <label className="form-field full-field">Observaciones<textarea value={draft.observations ?? ''} onChange={event => setDraft({ ...draft, observations: event.target.value })} maxLength={1500} rows={3} /></label>
+        {error && <p className="login-error full-field" role="alert">{error}</p>}
+        <div className="form-actions full-field"><button type="button" className="cancel-button" onClick={() => !saving && setModal(false)}>Cancelar</button><button className="primary save-button" disabled={saving}>{saving ? 'Guardando…' : <><Check size={15} /> Guardar conductor</>}</button></div>
+      </form>
+    </section></div>}
+  </>;
+}

@@ -21,6 +21,19 @@ Los roles `ADMIN` y `OPERADOR` pueden consultar y administrar clientes persona o
 
 La interfaz está en la sección **Clientes** del menú superior. No incluye registros ficticios.
 
+## Módulo de flota y conductores
+
+Las secciones **Flota → Vehículos** y **Flota → Conductores** permiten a ADMIN y OPERADOR administrar registros reales. No se cargan unidades ni personas de ejemplo.
+
+- Vehículos: patente única, tipo de unidad configurable (con sugerencias Bus 46, Bus 37, Minibus, Sprinter y Hiace), marca, modelo, año, capacidad de pasajeros y equipaje, estado, documentación, vencimiento y notas de mantenimiento.
+- Conductores: nombre, DNI único, contacto, licencia, categoría, vencimiento, estado y observaciones.
+- Los estados de vehículo son disponible, asignado, en servicio, en mantenimiento y fuera de servicio. Los conductores pueden activarse o desactivarse.
+- Los vencimientos de documentación y licencias aparecen señalados en la lista. Cada creación, edición o cambio de estado queda asociado al usuario que lo realizó en `audit_logs`; además, cada registro conserva el usuario y fecha de su última actualización.
+- `GET /api/vehicles?search=texto`, `POST /api/vehicles`, `PUT /api/vehicles/{id}`, `PATCH /api/vehicles/{id}/status`.
+- `GET /api/drivers?search=texto`, `POST /api/drivers`, `PUT /api/drivers/{id}`, `PATCH /api/drivers/{id}/status`.
+
+La disponibilidad por horario, los solapamientos y la asignación de unidades y conductores se validarán al implementar servicios y calendario.
+
 ## Configuración local
 
 Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
@@ -42,7 +55,7 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 ## Roadmap
 
 1. Base técnica, modelo inicial, autenticación y roles — completado.
-2. Clientes — completado; flota y conductores — siguiente.
+2. Clientes, vehículos y conductores — completado.
 3. Cotizaciones y servicios.
 4. Calendario y asignaciones con validación de disponibilidad.
 5. Novedades, panel conectado a datos e informes.

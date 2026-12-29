@@ -1,0 +1,69 @@
+package com.turismoelpuente.api;
+
+import com.turismoelpuente.driver.DriverEntity;
+import com.turismoelpuente.driver.DriverRepository;
+import com.turismoelpuente.user.UserEntity;
+import com.turismoelpuente.user.UserRepository;
+import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import static com.turismoelpuente.api.FleetDtos.*;
+
+@Service
+@Transactional
+public class DriverService {
+    private final DriverRepository drivers;
+    private final UserRepository users;
+    private final AuditLogService audit;
+    public DriverService(DriverRepository drivers, UserRepository users, AuditLogService audit) {
+        this.drivers = drivers; this.users = users; this.audit = audit;
+    }
+    @Transactional(readOnly = true) public List<DriverResponse> list(String search) {
+        String term = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
+        return drivers.search(term).stream().map(DriverService::response).toList();
+    }
+    public DriverResponse create(DriverRequest request, String actorEmail) {
+        Fields fields = fields(request);
+        checkDni(fields.dni(), null);
+        DriverEntity driver = drivers.save(new DriverEntity(fields.fullName(), fields.dni(), fields.phone(), fields.email(),
+                fields.licenseNumber(), fields.licenseCategory(), fields.licenseExpiresAt(), fields.observations(), actor(actorEmail)));
+        audit.record(actorEmail, "CREATED", "DRIVER", driver.getId());
+        return response(driver);
+    }
+    public DriverResponse update(long id, DriverRequest request, String actorEmail) {
+        DriverEntity driver = drivers.findById(id).orElseThrow(() -> new EntityNotFoundException("Conductor no encontrado"));
+        Fields fields = fields(request);
+        checkDni(fields.dni(), id);
+        driver.update(fields.fullName(), fields.dni(), fields.phone(), fields.email(), fields.licenseNumber(),
+                fields.licenseCategory(), fields.licenseExpiresAt(), request.active(), fields.observations(), actor(actorEmail));
+        audit.record(actorEmail, "UPDATED", "DRIVER", id);
+        return response(driver);
+    }
+    public DriverResponse setActive(long id, boolean active, String actorEmail) {
+        DriverEntity driver = drivers.findById(id).orElseThrow(() -> new EntityNotFoundException("Conductor no encontrado"));
+        driver.setActive(active, actor(actorEmail));
+        audit.record(actorEmail, "STATUS_CHANGED", "DRIVER", id);
+        return response(driver);
+    }
+    private UserEntity actor(String email) { return users.findByEmailIgnoreCase(email).orElseThrow(); }
+    private void checkDni(String dni, Long currentId) {
+        drivers.findByDniIgnoreCase(dni).filter(existing -> !existing.getId().equals(currentId))
+                .ifPresent(existing -> { throw new IllegalArgumentException("Ya existe un conductor con ese DNI"); });
+    }
+    private static Fields fields(DriverRequest request) {
+        String dni = request.dni().replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);
+        if (dni.isBlank()) throw new IllegalArgumentException("Ingresá un DNI válido");
+        return new Fields(request.fullName().strip(), dni, clean(request.phone()), clean(request.email()), clean(request.licenseNumber()),
+                clean(request.licenseCategory()), request.licenseExpiresAt(), clean(request.observations()));
+    }
+    private static String clean(String value) { return value == null || value.isBlank() ? null : value.strip(); }
+    private static DriverResponse response(DriverEntity driver) {
+        return new DriverResponse(driver.getId(), driver.getFullName(), driver.getDni(), driver.getPhone(), driver.getEmail(),
+                driver.getLicenseNumber(), driver.getLicenseCategory(), driver.getLicenseExpiresAt(), driver.isActive(),
+                driver.getObservations(), driver.getCreatedAt(), driver.getUpdatedAt(), driver.getCreatedByName(), driver.getUpdatedByName());
+    }
+    private record Fields(String fullName, String dni, String phone, String email, String licenseNumber,
+                          String licenseCategory, java.time.LocalDate licenseExpiresAt, String observations) {}
+}

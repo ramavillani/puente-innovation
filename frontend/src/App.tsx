@@ -1,14 +1,15 @@
 import { Activity, BusFront, CalendarDays, Check, ChevronDown, ClipboardList, KeyRound, LayoutDashboard, LockKeyhole, LogOut, MapPinned, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, getCurrentUser, getToken, listClients, listUsers, Role, saveToken, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User } from './auth';
+import { FleetPage } from './FleetPages';
 
-type Page = 'inicio' | 'clientes' | 'configuracion' | 'usuarios';
+type Page = 'inicio' | 'clientes' | 'flota' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
   { icon: LayoutDashboard, name: 'Inicio', page: 'inicio', enabled: true },
   { icon: Users, name: 'Clientes', page: 'clientes', enabled: true },
   { icon: ClipboardList, name: 'Cotizaciones', enabled: false },
   { icon: CalendarDays, name: 'Servicios', enabled: false },
-  { icon: BusFront, name: 'Flota', enabled: false },
+  { icon: BusFront, name: 'Flota', page: 'flota', enabled: true },
   { icon: MapPinned, name: 'Operativa', enabled: false },
   { icon: WalletCards, name: 'Reportes', enabled: false },
 ];
@@ -42,7 +43,7 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
       {nav.map(({ icon: Icon, name, page: target, enabled }) => {
-        const available = enabled && (target !== 'clientes' || canManageClients);
+        const available = enabled && (target !== 'clientes' && target !== 'flota' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
           key={name}
@@ -84,9 +85,9 @@ function HomePage({ user }: { user: User }) {
     <section className="phase-card">
       <div className="phase-mark"><LockKeyhole size={23} /></div>
       <div className="phase-copy">
-        <div className="eyebrow">FASE 2 · CLIENTES</div>
+        <div className="eyebrow">FASE 2 · CLIENTES Y FLOTA</div>
         <h2>La operación empieza por conocer a cada cliente</h2>
-        <p>El módulo de clientes ya está disponible. Podés registrar contactos, buscar cuentas y mantener la información activa desde el menú superior.</p>
+        <p>Administrá clientes, vehículos y conductores desde un solo lugar. Las unidades y las licencias se mantienen con sus capacidades, vencimientos y estados.</p>
       </div>
       <div className="phase-number"><span>02</span><small>GESTIÓN</small></div>
     </section>
@@ -318,7 +319,8 @@ function UsersPage({ currentUser }: { currentUser: User }) {
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [page, setPage] = useState<Page>('inicio');
   const content = page === 'clientes' ? <ClientsPage />
-    : page === 'configuracion' ? <SettingsPage />
+      : page === 'flota' ? <FleetPage />
+        : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} />;
   return <div className="app-shell">
