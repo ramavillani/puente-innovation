@@ -44,6 +44,7 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
   const [draft, setDraft] = useState<VehicleInput>(emptyVehicle);
   const [saving, setSaving] = useState(false);
   const [selectedType, setSelectedType] = useState('');
+  const selectedVehicles = selectedType === '__ALL__' ? vehicles : vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType));
   const unitsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selectedType) unitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -80,7 +81,7 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
   return <>
     <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={() => openCreate()}><Plus size={16} /> Nuevo vehículo</button></div></section>
     <section className="clients-panel fleet-gallery-panel">
-      <div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por patente, tipo, marca o modelo" aria-label="Buscar vehículos" /></label><span className="record-count">{vehicles.length} {vehicles.length === 1 ? 'vehículo' : 'vehículos'}</span></div>
+      <div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por patente, tipo, marca o modelo" aria-label="Buscar vehículos" /></label><button className="fleet-view-all" onClick={() => setSelectedType(selectedType === '__ALL__' ? '' : '__ALL__')}>{selectedType === '__ALL__' ? 'Ocultar listado' : 'Ver flota completa'} <span>→</span></button><span className="record-count">{vehicles.length} {vehicles.length === 1 ? 'vehículo' : 'vehículos'}</span></div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
       {loading ? <div className="table-empty">Cargando flota…</div> : <>
         <div className="fleet-type-grid">{fleetModels.map(model => {
@@ -90,10 +91,10 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
             <FleetTypeCard model={model} unitCount={units.length} availableCount={available} onView={() => setSelectedType(selectedType === model.type ? '' : model.type)} onAdd={() => openCreate(model.type)} selected={selectedType === model.type} />
           </article>;
         })}</div>
-        {selectedType && <div className="fleet-units-block" ref={unitsRef} tabIndex={-1}><header><div><div className="eyebrow">DETALLE DE FLOTA</div><h2>{selectedType}</h2></div><span>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length} unidades registradas</span></header>
-        {vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length === 0 ? <div className="fleet-no-units"><strong>Todavía no hay unidades de este tipo.</strong><button className="text-action" onClick={() => openCreate(selectedType)}>Agregar la primera <span>→</span></button></div> : <div className="table-scroll"><table className="clients-table fleet-table">
+        {selectedType && <div className="fleet-units-block" ref={unitsRef} tabIndex={-1}><header><div><div className="eyebrow">DETALLE DE FLOTA</div><h2>{selectedType === '__ALL__' ? 'Toda la flota' : selectedType}</h2></div><span>{selectedVehicles.length} {selectedVehicles.length === 1 ? 'unidad registrada' : 'unidades registradas'}</span></header>
+        {selectedVehicles.length === 0 ? <div className="fleet-no-units"><strong>{selectedType === '__ALL__' ? 'Todavía no hay vehículos cargados.' : 'Todavía no hay unidades de este tipo.'}</strong><button className="text-action" onClick={() => openCreate(selectedType === '__ALL__' ? '' : selectedType)}>Agregar {selectedType === '__ALL__' ? 'vehículo' : 'la primera unidad'} <span>→</span></button></div> : <div className="table-scroll"><table className="clients-table fleet-table">
         <thead><tr><th>UNIDAD</th><th>TIPO</th><th>CAPACIDAD</th><th>ESTADO</th><th>DOCUMENTACIÓN</th><th>ACTUALIZADO POR</th><th aria-label="Acciones" /></tr></thead>
-        <tbody>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).map(vehicle => <tr key={vehicle.id}>
+        <tbody>{selectedVehicles.map(vehicle => <tr key={vehicle.id}>
           <td><strong>{vehicle.registration}</strong><small>{[vehicle.brand, vehicle.model, vehicle.modelYear].filter(Boolean).join(' ') || 'Marca y modelo pendientes'}</small></td>
           <td>{vehicle.unitType}</td><td>{vehicle.passengerCapacity} pasajeros · equipaje hasta {vehicle.luggageCapacity} pax.</td>
           <td><span className={`client-status ${vehicle.status === 'DISPONIBLE' ? 'active-status' : 'inactive-status'}`}><i />{statusLabel(vehicle.status)}</span></td>

@@ -165,6 +165,38 @@ function ServiceEvent({ service, onClick, compact }: { service: ServiceRecord; o
   </button>;
 }
 
+function layoutDayServices(dayServices: ServiceRecord[]) {
+  const minute = (value: string) => {
+    const [hour, minutes] = value.slice(11, 16).split(':').map(Number);
+    return hour * 60 + minutes;
+  };
+  const sorted = [...dayServices].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.endsAt.localeCompare(b.endsAt));
+  const groups: ServiceRecord[][] = [];
+  let group: ServiceRecord[] = [];
+  let groupEnd = -1;
+  for (const service of sorted) {
+    const end = service.endsAt.slice(0, 10) === service.startsAt.slice(0, 10) ? minute(service.endsAt) : 1440;
+    const start = minute(service.startsAt);
+    if (group.length && start >= groupEnd) { groups.push(group); group = []; groupEnd = -1; }
+    group.push(service);
+    groupEnd = Math.max(groupEnd, end);
+  }
+  if (group.length) groups.push(group);
+  return groups.flatMap(overlapGroup => {
+    const laneEnds: number[] = [];
+    const placements = overlapGroup.map(service => {
+      const start = minute(service.startsAt);
+      const end = service.endsAt.slice(0, 10) === service.startsAt.slice(0, 10) ? minute(service.endsAt) : 1440;
+      let lane = laneEnds.findIndex(laneEnd => laneEnd <= start);
+      if (lane < 0) lane = laneEnds.length;
+      laneEnds[lane] = end;
+      return { service, lane };
+    });
+    const laneCount = laneEnds.length;
+    return placements.map(placement => ({ ...placement, laneCount }));
+  });
+}
+
 function ServiceTimeline({ days, services, onSelect }: { days: Date[]; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
   const hourHeight = 52;
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -183,13 +215,15 @@ function ServiceTimeline({ days, services, onSelect }: { days: Date[]; services:
     <div className="week-timeline-body"><div className="week-time-axis">{hours.map(hour => <div key={hour}>{String(hour).padStart(2, '0')}:00</div>)}</div>
       {days.map(day => {
         const dayServices = services.filter(service => service.startsAt.slice(0, 10) === dateKey(day));
+        const placements = layoutDayServices(dayServices);
         return <div className="week-day-column" key={dateKey(day)}>{hours.map(hour => <div className="week-hour-line" key={hour} />)}
-          {dayServices.map(service => {
+          {placements.map(({ service, lane, laneCount }) => {
             const start = service.startsAt.slice(11, 16).split(':').map(Number); const end = service.endsAt.slice(11, 16).split(':').map(Number);
             const startMinute = start[0] * 60 + start[1];
             const endMinute = service.endsAt.slice(0, 10) === service.startsAt.slice(0, 10) ? end[0] * 60 + end[1] : 1440;
             const duration = Math.max(40, endMinute - startMinute);
-            return <button key={service.id} className={`week-event status-${service.status.toLowerCase()}`} style={{ top: `${startMinute / 60 * hourHeight}px`, height: `${Math.max(40, duration / 60 * hourHeight - 3)}px` }} onClick={() => onSelect(service)} title={`${timeLabel(service.startsAt)}–${timeLabel(service.endsAt)} · ${service.clientName}`}>
+            const laneWidth = 100 / laneCount;
+            return <button key={service.id} className={`week-event status-${service.status.toLowerCase()} ${laneCount > 1 ? 'overlapping' : ''}`} style={{ top: `${startMinute / 60 * hourHeight}px`, height: `${Math.max(40, duration / 60 * hourHeight - 3)}px`, left: `calc(${lane * laneWidth}% + 3px)`, right: `calc(${(laneCount - lane - 1) * laneWidth}% + 3px)` }} onClick={() => onSelect(service)} title={`${timeLabel(service.startsAt)}–${timeLabel(service.endsAt)} · ${service.clientName}`}>
               <strong>{timeLabel(service.startsAt)}–{timeLabel(service.endsAt)} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.assignedVehicleRegistration || 'Vehículo pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small>
             </button>;
           })}
