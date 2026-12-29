@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: gestion-transporte
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/puente}
+    username: ${DATABASE_USERNAME:puente}
+    password: ${DATABASE_PASSWORD:puente_dev}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      expiration: ${JWT_EXPIRATION:PT8H}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    full-name: ${BOOTSTRAP_ADMIN_NAME:Administrador}
+server:
+  port: ${SERVER_PORT:8080}
