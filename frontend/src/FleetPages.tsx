@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
+import { BusFront, Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listVehicles, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
 
@@ -9,6 +9,14 @@ const vehicleStatuses: { value: VehicleStatus; label: string }[] = [
 const statusLabel = (status: VehicleStatus) => vehicleStatuses.find(item => item.value === status)?.label ?? status;
 const today = () => new Date().toISOString().slice(0, 10);
 const expired = (date: string | null) => Boolean(date && date < today());
+const fleetModels = [
+  { type: 'Bus 46', passengers: 45, luggage: 45, subtitle: 'Gran capacidad' },
+  { type: 'Bus 37', passengers: 36, luggage: 24, subtitle: 'Servicio de turismo' },
+  { type: 'Minibus', passengers: 23, luggage: 17, subtitle: 'Grupos medianos' },
+  { type: 'Sprinter', passengers: 18, luggage: 12, subtitle: 'Traslados y grupos' },
+  { type: 'Hiace', passengers: 12, luggage: 6, subtitle: 'Grupos reducidos' },
+];
+const normalizedType = (type: string) => type.replace(/\s+/g, '').toLowerCase();
 const emptyVehicle: VehicleInput = { registration: '', unitType: '', brand: '', model: '', modelYear: null, passengerCapacity: 1, luggageCapacity: 0, status: 'DISPONIBLE', observations: '', documentation: '', documentationExpiresAt: null, maintenanceInfo: '' };
 const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '' };
 
@@ -35,6 +43,7 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [draft, setDraft] = useState<VehicleInput>(emptyVehicle);
   const [saving, setSaving] = useState(false);
+  const [selectedType, setSelectedType] = useState('');
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -43,7 +52,7 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [refresh, search, token]);
-  function openCreate() { setEditing(null); setDraft({ ...emptyVehicle }); setError(''); setModal(true); }
+  function openCreate(type = '') { const model = fleetModels.find(item => normalizedType(item.type) === normalizedType(type)); setEditing(null); setDraft({ ...emptyVehicle, unitType: model?.type ?? '', passengerCapacity: model?.passengers ?? 1, luggageCapacity: model?.luggage ?? 0 }); setError(''); setModal(true); }
   function openEdit(vehicle: Vehicle) {
     setEditing(vehicle);
     setDraft({ registration: vehicle.registration, unitType: vehicle.unitType, brand: vehicle.brand ?? '', model: vehicle.model ?? '', modelYear: vehicle.modelYear,
@@ -65,31 +74,45 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
     catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo cambiar el estado.'); }
   }
   return <>
-    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo vehículo</button></div></section>
-    <section className="clients-panel">
+    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={() => openCreate()}><Plus size={16} /> Nuevo vehículo</button></div></section>
+    <section className="clients-panel fleet-gallery-panel">
       <div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por patente, tipo, marca o modelo" aria-label="Buscar vehículos" /></label><span className="record-count">{vehicles.length} {vehicles.length === 1 ? 'vehículo' : 'vehículos'}</span></div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
-      {loading ? <div className="table-empty">Cargando flota…</div> : vehicles.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay vehículos'}</strong><span>{search ? 'Probá con otra patente o tipo de unidad.' : 'Cargá la primera unidad para empezar a organizar la flota.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar vehículo <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table fleet-table">
+      {loading ? <div className="table-empty">Cargando flota…</div> : <>
+        <div className="fleet-type-grid">{fleetModels.map(model => {
+          const units = vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(model.type));
+          const available = units.filter(vehicle => vehicle.status === 'DISPONIBLE').length;
+          return <article key={model.type} className={`fleet-type-card ${selectedType === model.type ? 'chosen' : ''}`}>
+            <button className="fleet-type-main" onClick={() => setSelectedType(selectedType === model.type ? '' : model.type)} aria-pressed={selectedType === model.type}>
+              <div className="fleet-type-visual"><span className="fleet-capacity-badge">{model.passengers + 1} butacas</span><BusFront size={60} strokeWidth={1.3} /><small>TURISMO EL PUENTE</small></div>
+              <div className="fleet-type-copy"><div className="fleet-type-title"><h2>{model.type}</h2><span>{units.length} {units.length === 1 ? 'unidad' : 'unidades'}</span></div><p>{model.subtitle}</p><div className="fleet-spec"><Users size={15} />{model.passengers} pasajeros + guía</div><div className="fleet-spec"><span className="luggage-mark">▣</span>Equipaje: hasta {model.luggage} pasajeros</div><div className="fleet-availability">{available} disponibles · {units.length - available} no disponibles</div></div>
+            </button>
+            <div className="fleet-type-actions"><button className="text-action" onClick={() => setSelectedType(selectedType === model.type ? '' : model.type)}>{selectedType === model.type ? 'Ocultar unidades' : 'Ver unidades'} <span>→</span></button><button className="fleet-add-unit" onClick={() => openCreate(model.type)}><Plus size={14} /> Agregar unidad</button></div>
+          </article>;
+        })}</div>
+        {selectedType && <div className="fleet-units-block"><header><div><div className="eyebrow">DETALLE DE FLOTA</div><h2>{selectedType}</h2></div><span>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length} unidades registradas</span></header>
+        {vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).length === 0 ? <div className="fleet-no-units"><strong>Todavía no hay unidades de este tipo.</strong><button className="text-action" onClick={() => openCreate(selectedType)}>Agregar la primera <span>→</span></button></div> : <div className="table-scroll"><table className="clients-table fleet-table">
         <thead><tr><th>UNIDAD</th><th>TIPO</th><th>CAPACIDAD</th><th>ESTADO</th><th>DOCUMENTACIÓN</th><th>ACTUALIZADO POR</th><th aria-label="Acciones" /></tr></thead>
-        <tbody>{vehicles.map(vehicle => <tr key={vehicle.id}>
+        <tbody>{vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType)).map(vehicle => <tr key={vehicle.id}>
           <td><strong>{vehicle.registration}</strong><small>{[vehicle.brand, vehicle.model, vehicle.modelYear].filter(Boolean).join(' ') || 'Marca y modelo pendientes'}</small></td>
-          <td>{vehicle.unitType}</td><td>{vehicle.passengerCapacity} pasajeros · {vehicle.luggageCapacity} equipajes</td>
+          <td>{vehicle.unitType}</td><td>{vehicle.passengerCapacity} pasajeros · equipaje hasta {vehicle.luggageCapacity} pax.</td>
           <td><span className={`client-status ${vehicle.status === 'DISPONIBLE' ? 'active-status' : 'inactive-status'}`}><i />{statusLabel(vehicle.status)}</span></td>
           <td>{vehicle.documentationExpiresAt ? <span className={expired(vehicle.documentationExpiresAt) ? 'expiry-alert' : ''}>{expired(vehicle.documentationExpiresAt) ? 'Vencida · ' : 'Vence · '}{vehicle.documentationExpiresAt}</span> : 'Sin fecha cargada'}</td>
           <td>{vehicle.updatedBy || '—'}</td><td><div className="row-actions"><button title="Editar vehículo" aria-label={`Editar ${vehicle.registration}`} onClick={() => openEdit(vehicle)}><Pencil size={15} /></button><button title={vehicle.status === 'MANTENIMIENTO' ? 'Marcar disponible' : vehicle.status === 'DISPONIBLE' ? 'Enviar a mantenimiento' : 'El estado se cambia desde Editar'} aria-label={`Cambiar estado de ${vehicle.registration}`} disabled={vehicle.status !== 'DISPONIBLE' && vehicle.status !== 'MANTENIMIENTO'} onClick={() => cycleStatus(vehicle)}><Power size={15} /></button></div></td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></div>}</div>}
+      </>}
     </section>
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal fleet-modal" role="dialog" aria-modal="true" aria-labelledby="vehicle-form-title">
       <header className="modal-header"><div><div className="eyebrow">DATOS DE LA UNIDAD</div><h2 id="vehicle-form-title">{editing ? 'Editar vehículo' : 'Nuevo vehículo'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
         <label className="form-field">Patente<input autoFocus value={draft.registration} onChange={event => setDraft({ ...draft, registration: event.target.value.toUpperCase() })} required maxLength={12} /></label>
-        <label className="form-field">Tipo de unidad<input value={draft.unitType} onChange={event => setDraft({ ...draft, unitType: event.target.value })} list="vehicle-types" required maxLength={60} placeholder="Bus 46, Minibus…" /><datalist id="vehicle-types"><option>Bus 46</option><option>Bus 37</option><option>Minibus</option><option>Sprinter</option><option>Hiace</option></datalist></label>
+        <label className="form-field">Tipo de unidad<input value={draft.unitType} onChange={event => { const model = fleetModels.find(item => normalizedType(item.type) === normalizedType(event.target.value)); setDraft({ ...draft, unitType: event.target.value, ...(model && !editing ? { passengerCapacity: model.passengers, luggageCapacity: model.luggage } : {}) }); }} list="vehicle-types" required maxLength={60} placeholder="Bus 46, Minibus…" /><datalist id="vehicle-types"><option>Bus 46</option><option>Bus 37</option><option>Minibus</option><option>Sprinter</option><option>Hiace</option></datalist></label>
         <label className="form-field">Marca<input value={draft.brand ?? ''} onChange={event => setDraft({ ...draft, brand: event.target.value })} maxLength={80} /></label>
         <label className="form-field">Modelo<input value={draft.model ?? ''} onChange={event => setDraft({ ...draft, model: event.target.value })} maxLength={100} /></label>
         <label className="form-field">Año<input type="number" value={draft.modelYear ?? ''} onChange={event => setDraft({ ...draft, modelYear: event.target.value ? Number(event.target.value) : null })} min={1950} max={2100} /></label>
         <label className="form-field">Capacidad de pasajeros<input type="number" value={draft.passengerCapacity} onChange={event => setDraft({ ...draft, passengerCapacity: Number(event.target.value) })} min={1} required /></label>
-        <label className="form-field">Capacidad de equipaje<input type="number" value={draft.luggageCapacity} onChange={event => setDraft({ ...draft, luggageCapacity: Number(event.target.value) })} min={0} required /></label>
+        <label className="form-field">Equipaje (equivalente de pasajeros)<input type="number" value={draft.luggageCapacity} onChange={event => setDraft({ ...draft, luggageCapacity: Number(event.target.value) })} min={0} required /></label>
         <label className="form-field">Estado<select value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as VehicleStatus })}>{vehicleStatuses.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
         <label className="form-field full-field">Documentación<input value={draft.documentation ?? ''} onChange={event => setDraft({ ...draft, documentation: event.target.value })} maxLength={500} placeholder="Seguro, VTV, habilitación…" /></label>
         <label className="form-field">Vencimiento de documentación<input type="date" value={draft.documentationExpiresAt ?? ''} onChange={event => setDraft({ ...draft, documentationExpiresAt: event.target.value || null })} /></label>

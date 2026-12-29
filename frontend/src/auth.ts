@@ -27,10 +27,12 @@ export type TripType = 'IDA' | 'IDA_Y_VUELTA' | 'A_DISPOSICION';
 export type ServiceRecord = {
   id: number; number: string; clientId: number; clientName: string; serviceType: string; tripType: TripType; startsAt: string; endsAt: string;
   origin: string; destination: string; intermediateStops: string | null; passengerCount: number; luggageCount: number;
-  requestedUnitType: string | null; quotedAmount: number | null; currency: string; status: ServiceStatus; observations: string | null;
+  requestedUnitType: string | null; assignedVehicleId: number | null; assignedVehicleRegistration: string | null;
+  assignedDriverId: number | null; assignedDriverName: string | null;
+  quotedAmount: number | null; currency: string; status: ServiceStatus; observations: string | null;
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
 };
-export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -76,5 +78,6 @@ export const listServices = (token: string, from: string, to: string, search = '
 };
 export const createService = (token: string, data: ServiceInput) => request<ServiceRecord>('/services', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateService = (token: string, id: number, data: ServiceInput) => request<ServiceRecord>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const setServiceStatus = (token: string, id: number, status: ServiceStatus) => request<ServiceRecord>(`/services/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
 export const saveToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);

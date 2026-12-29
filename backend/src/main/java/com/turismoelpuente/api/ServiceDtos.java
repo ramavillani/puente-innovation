@@ -20,6 +20,7 @@ public final class ServiceDtos {
                                  @NotBlank @Size(max = 240) String destination,
                                  @Size(max = 1500) String intermediateStops, @Min(1) int passengerCount,
                                  @Min(0) int luggageCount, @Size(max = 60) String requestedUnitType,
+                                 Long assignedVehicleId, Long assignedDriverId,
                                  @DecimalMin("0.00") BigDecimal quotedAmount,
                                  @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,
                                  @NotNull ServiceStatus status, @Size(max = 1500) String observations) {}
@@ -27,7 +28,8 @@ public final class ServiceDtos {
     public record ServiceResponse(Long id, String number, Long clientId, String clientName, String serviceType,
                                   TripType tripType, LocalDateTime startsAt, LocalDateTime endsAt,
                                   String origin, String destination, String intermediateStops, int passengerCount,
-                                  int luggageCount, String requestedUnitType, BigDecimal quotedAmount,
+                                  int luggageCount, String requestedUnitType, Long assignedVehicleId,
+                                  String assignedVehicleRegistration, Long assignedDriverId, String assignedDriverName, BigDecimal quotedAmount,
                                   String currency, ServiceStatus status, String observations,
                                   Instant createdAt, Instant updatedAt, String createdBy, String updatedBy) {}
 }

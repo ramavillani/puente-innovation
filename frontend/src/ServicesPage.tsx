@@ -1,6 +1,6 @@
-import { CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus, Search, X } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { Client, createService, getToken, listClients, listServices, ServiceInput, ServiceRecord, ServiceStatus, TripType, updateService } from './auth';
+import { BusFront, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus, Search, UserRound, X } from 'lucide-react';
+import { CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { Client, createService, Driver, getToken, listClients, listDrivers, listServices, listVehicles, ServiceInput, ServiceRecord, ServiceStatus, TripType, updateService, Vehicle } from './auth';
 
 type Period = 'mes' | 'semana' | 'dia';
 type Presentation = 'calendario' | 'lista';
@@ -44,7 +44,7 @@ const localDateTimeInput = (date: Date) => `${dateKey(date)}T${String(date.getHo
 const defaultInput = (): ServiceInput => {
   const start = new Date(); start.setMinutes(0, 0, 0); start.setHours(start.getHours() + 1);
   const end = new Date(start); end.setHours(end.getHours() + 2);
-  return { clientId: 0, serviceType: '', tripType: 'IDA', startsAt: localDateTimeInput(start), endsAt: localDateTimeInput(end), origin: '', destination: '', intermediateStops: '', passengerCount: 1, luggageCount: 0, requestedUnitType: '', quotedAmount: null, currency: 'ARS', status: 'PENDIENTE_ASIGNACION', observations: '' };
+  return { clientId: 0, serviceType: '', tripType: 'IDA', startsAt: localDateTimeInput(start), endsAt: localDateTimeInput(end), origin: '', destination: '', intermediateStops: '', passengerCount: 1, luggageCount: 0, requestedUnitType: '', assignedVehicleId: null, assignedDriverId: null, quotedAmount: null, currency: 'ARS', status: 'PENDIENTE_ASIGNACION', observations: '' };
 };
 
 export function ServicesPage() {
@@ -56,6 +56,8 @@ export function ServicesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [services, setServices] = useState<ServiceRecord[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -67,7 +69,7 @@ export function ServicesPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listClients(token).then(rows => { if (!cancelled) setClients(rows); })
+    Promise.all([listClients(token), listVehicles(token), listDrivers(token)]).then(([clientRows, vehicleRows, driverRows]) => { if (!cancelled) { setClients(clientRows); setVehicles(vehicleRows); setDrivers(driverRows); } })
       .catch(failure => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'No se pudieron cargar los clientes.'); });
     return () => { cancelled = true; };
   }, [token]);
@@ -96,6 +98,7 @@ export function ServicesPage() {
     setDraft({ clientId: service.clientId, serviceType: service.serviceType, tripType: service.tripType, startsAt: service.startsAt,
       endsAt: service.endsAt, origin: service.origin, destination: service.destination, intermediateStops: service.intermediateStops ?? '',
       passengerCount: service.passengerCount, luggageCount: service.luggageCount, requestedUnitType: service.requestedUnitType ?? '',
+      assignedVehicleId: service.assignedVehicleId, assignedDriverId: service.assignedDriverId,
       quotedAmount: service.quotedAmount, currency: service.currency, status: service.status, observations: service.observations ?? '' });
     setError(''); setModal(true);
   }
@@ -133,9 +136,9 @@ export function ServicesPage() {
         <span className="record-count">{services.length} {services.length === 1 ? 'servicio' : 'servicios'}</span>
       </div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
-      {loading ? <div className="service-empty">Cargando servicios…</div> : presentation === 'calendario' ? period === 'dia' ? <DayAgenda date={selectedDate} services={servicesByDay.get(dateKey(selectedDate)) ?? []} onSelect={openEdit} /> : <div className="service-calendar-scroll"><CalendarGrid days={days} selectedDate={selectedDate} period={period} servicesByDay={servicesByDay} onSelectDate={date => { setSelectedDate(date); setPeriod('dia'); }} onSelectService={openEdit} /></div> : <ServiceList services={services} onSelect={openEdit} />}
+      {loading ? <div className="service-empty">Cargando servicios…</div> : presentation === 'calendario' ? period === 'dia' ? <DayAgenda date={selectedDate} services={servicesByDay.get(dateKey(selectedDate)) ?? []} onSelect={openEdit} /> : period === 'semana' ? <WeekTimeline days={days} services={services} onSelect={openEdit} /> : <div className="service-calendar-scroll"><CalendarGrid days={days} selectedDate={selectedDate} period={period} servicesByDay={servicesByDay} onSelectDate={date => { setSelectedDate(date); setPeriod('dia'); }} onSelectService={openEdit} /></div> : <ServiceList services={services} onSelect={openEdit} />}
     </section>
-    {modal && <ServiceModal clients={clients} draft={draft} setDraft={setDraft} editing={editing} saving={saving} error={error} onClose={() => !saving && setModal(false)} onSubmit={save} />}
+    {modal && <ServiceModal clients={clients} vehicles={vehicles} drivers={drivers} draft={draft} setDraft={setDraft} editing={editing} saving={saving} error={error} onClose={() => !saving && setModal(false)} onSubmit={save} />}
   </>;
 }
 
@@ -162,11 +165,35 @@ function ServiceEvent({ service, onClick, compact }: { service: ServiceRecord; o
   </button>;
 }
 
+function WeekTimeline({ days, services, onSelect }: { days: Date[]; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
+  const hourHeight = 52;
+  const hours = Array.from({ length: 24 }, (_, hour) => hour);
+  return <div className="week-timeline-scroll"><div className="week-timeline" style={{ '--hour-height': `${hourHeight}px` } as CSSProperties}>
+    <div className="week-timeline-head"><div />{days.map(day => <div key={dateKey(day)} className={dateKey(day) === dateKey(new Date()) ? 'today' : ''}><small>{fmt(day, { weekday: 'short' })}</small><strong>{day.getDate()}</strong></div>)}</div>
+    <div className="week-timeline-body"><div className="week-time-axis">{hours.map(hour => <div key={hour}>{String(hour).padStart(2, '0')}:00</div>)}</div>
+      {days.map(day => {
+        const dayServices = services.filter(service => service.startsAt.slice(0, 10) === dateKey(day));
+        return <div className="week-day-column" key={dateKey(day)}>{hours.map(hour => <div className="week-hour-line" key={hour} />)}
+          {dayServices.map(service => {
+            const start = service.startsAt.slice(11, 16).split(':').map(Number); const end = service.endsAt.slice(11, 16).split(':').map(Number);
+            const startMinute = start[0] * 60 + start[1];
+            const endMinute = service.endsAt.slice(0, 10) === service.startsAt.slice(0, 10) ? end[0] * 60 + end[1] : 1440;
+            const duration = Math.max(40, endMinute - startMinute);
+            return <button key={service.id} className={`week-event status-${service.status.toLowerCase()}`} style={{ top: `${startMinute / 60 * hourHeight}px`, height: `${Math.max(40, duration / 60 * hourHeight - 3)}px` }} onClick={() => onSelect(service)} title={`${timeLabel(service.startsAt)}–${timeLabel(service.endsAt)} · ${service.clientName}`}>
+              <strong>{timeLabel(service.startsAt)}–{timeLabel(service.endsAt)} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.assignedVehicleRegistration || 'Vehículo pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small>
+            </button>;
+          })}
+        </div>;
+      })}
+    </div>
+  </div></div>;
+}
+
 function DayAgenda({ date, services, onSelect }: { date: Date; services: ServiceRecord[]; onSelect: (service: ServiceRecord) => void }) {
   return <div className="day-agenda"><div className="day-agenda-date"><span>{fmt(date, { weekday: 'long' })}</span><strong>{date.getDate()}</strong><small>{fmt(date, { month: 'long', year: 'numeric' })}</small></div>
     <div className="day-agenda-events">{services.length === 0 ? <div className="service-empty">No hay servicios para este día.</div> : services.map(service => <button className="agenda-service" key={service.id} onClick={() => onSelect(service)}>
       <span className="agenda-time">{timeLabel(service.startsAt)}<small>{timeLabel(service.endsAt)}</small></span><i className={`agenda-indicator status-${service.status.toLowerCase()}`} />
-      <span className="agenda-copy"><strong>{service.number} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.passengerCount} pasajeros · Vehículo y conductor pendientes</small></span>
+      <span className="agenda-copy"><strong>{service.number} · {service.clientName}</strong><span>{service.origin} → {service.destination}</span><small>{service.passengerCount} pasajeros · {service.assignedVehicleRegistration || 'Vehículo pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small></span>
       <span className={`service-status status-${service.status.toLowerCase()}`}>{statusLabel(service.status)}</span>
     </button>)}</div>
   </div>;
@@ -178,13 +205,13 @@ function ServiceList({ services, onSelect }: { services: ServiceRecord[]; onSele
     <span className="service-list-date"><strong>{fmt(parseDateKey(service.startsAt.slice(0, 10)), { day: '2-digit' })}</strong><small>{fmt(parseDateKey(service.startsAt.slice(0, 10)), { month: 'short' })}</small></span>
     <span className="service-list-time">{timeLabel(service.startsAt)}<small>hasta {timeLabel(service.endsAt)}</small></span>
     <span className="service-list-main"><strong>{service.clientName}</strong><small>{service.origin} → {service.destination}</small></span>
-    <span className="service-list-details">{service.serviceType}<small>{service.passengerCount} pasajeros · {service.requestedUnitType || 'Unidad pendiente'}</small></span>
+    <span className="service-list-details">{service.serviceType}<small>{service.passengerCount} pasajeros · {service.assignedVehicleRegistration || service.requestedUnitType || 'Unidad pendiente'} · {service.assignedDriverName || 'Conductor pendiente'}</small></span>
     <span className={`service-status status-${service.status.toLowerCase()}`}>{statusLabel(service.status)}</span><Pencil size={15} />
   </button>)}</div>;
 }
 
-function ServiceModal({ clients, draft, setDraft, editing, saving, error, onClose, onSubmit }: {
-  clients: Client[]; draft: ServiceInput; setDraft: (draft: ServiceInput) => void; editing: ServiceRecord | null;
+function ServiceModal({ clients, vehicles, drivers, draft, setDraft, editing, saving, error, onClose, onSubmit }: {
+  clients: Client[]; vehicles: Vehicle[]; drivers: Driver[]; draft: ServiceInput; setDraft: (draft: ServiceInput) => void; editing: ServiceRecord | null;
   saving: boolean; error: string; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="client-modal service-modal" role="dialog" aria-modal="true" aria-labelledby="service-form-title">
@@ -200,13 +227,15 @@ function ServiceModal({ clients, draft, setDraft, editing, saving, error, onClos
       <label className="form-field">Pasajeros<input type="number" min={1} value={draft.passengerCount} onChange={event => setDraft({ ...draft, passengerCount: Number(event.target.value) })} required /></label>
       <label className="form-field">Equipajes<input type="number" min={0} value={draft.luggageCount} onChange={event => setDraft({ ...draft, luggageCount: Number(event.target.value) })} required /></label>
       <label className="form-field">Unidad solicitada<input value={draft.requestedUnitType ?? ''} onChange={event => setDraft({ ...draft, requestedUnitType: event.target.value })} maxLength={60} placeholder="Opcional" /></label>
+      <label className="form-field"><span className="assignment-label"><BusFront size={14} /> Vehículo asignado</span><select value={draft.assignedVehicleId ?? ''} onChange={event => setDraft({ ...draft, assignedVehicleId: event.target.value ? Number(event.target.value) : null })}><option value="">Pendiente de asignación</option>{vehicles.filter(vehicle => vehicle.status !== 'MANTENIMIENTO' && vehicle.status !== 'FUERA_DE_SERVICIO' && vehicle.passengerCapacity >= draft.passengerCount).map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration} · {vehicle.unitType} · {vehicle.passengerCapacity} pasajeros</option>)}</select><small className="field-hint">Se muestran unidades operativas con capacidad suficiente.</small></label>
+      <label className="form-field"><span className="assignment-label"><UserRound size={14} /> Conductor asignado</span><select value={draft.assignedDriverId ?? ''} onChange={event => setDraft({ ...draft, assignedDriverId: event.target.value ? Number(event.target.value) : null })}><option value="">Pendiente de asignación</option>{drivers.filter(driver => driver.active && (!driver.licenseExpiresAt || driver.licenseExpiresAt >= draft.startsAt.slice(0, 10))).map(driver => <option key={driver.id} value={driver.id}>{driver.fullName}{driver.licenseExpiresAt ? ` · licencia hasta ${driver.licenseExpiresAt}` : ''}</option>)}</select><small className="field-hint">Se muestran conductores activos con licencia vigente para la fecha.</small></label>
       <label className="form-field">Estado<select value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as ServiceStatus })}>{statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <label className="form-field">Importe presupuestado<input type="number" min={0} step="0.01" value={draft.quotedAmount ?? ''} onChange={event => setDraft({ ...draft, quotedAmount: event.target.value ? Number(event.target.value) : null })} /></label>
       <label className="form-field">Moneda<select value={draft.currency} onChange={event => setDraft({ ...draft, currency: event.target.value })}><option value="ARS">ARS · Pesos</option><option value="USD">USD · Dólares</option></select></label>
       <label className="form-field full-field">Paradas intermedias<textarea value={draft.intermediateStops ?? ''} onChange={event => setDraft({ ...draft, intermediateStops: event.target.value })} rows={2} maxLength={1500} /></label>
       <label className="form-field full-field">Observaciones<textarea value={draft.observations ?? ''} onChange={event => setDraft({ ...draft, observations: event.target.value })} rows={2} maxLength={1500} /></label>
       {error && <p className="login-error full-field" role="alert">{error}</p>}
-      <div className="service-assignment-note full-field">Vehículo y conductor: pendientes de asignación.</div>
+      <div className={`service-assignment-note full-field ${draft.assignedVehicleId && draft.assignedDriverId ? 'assignment-ready' : ''}`}>{draft.assignedVehicleId && draft.assignedDriverId ? 'Asignación completa. El viaje podrá iniciarse al guardar el estado “En curso”.' : 'Para iniciar el viaje, asigná un vehículo y un conductor. También se valida que no tengan otro servicio superpuesto.'}</div>
       <div className="form-actions full-field"><button type="button" className="cancel-button" onClick={onClose}>Cancelar</button><button className="primary save-button" disabled={saving || clients.length === 0}>{saving ? 'Guardando…' : <><Check size={15} /> Guardar servicio</>}</button></div>
     </form>
   </section></div>;

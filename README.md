@@ -25,25 +25,23 @@ La interfaz está en la sección **Clientes** del menú superior. No incluye reg
 
 Las secciones **Flota → Vehículos** y **Flota → Conductores** permiten a ADMIN y OPERADOR administrar registros reales. No se cargan unidades ni personas de ejemplo.
 
-- Vehículos: patente única, tipo de unidad configurable (con sugerencias Bus 46, Bus 37, Minibus, Sprinter y Hiace), marca, modelo, año, capacidad de pasajeros y equipaje, estado, documentación, vencimiento y notas de mantenimiento.
+- Vehículos: galería por tipo (Bus 46, Bus 37, Minibus, Sprinter y Hiace) con capacidades de referencia y conteos tomados de la base. Cada tarjeta abre el detalle de las unidades reales. La ficha registra patente única, tipo, marca, modelo, año, capacidad, estado, documentación, vencimiento y mantenimiento.
 - Conductores: nombre, DNI único, contacto, licencia, categoría, vencimiento, estado y observaciones.
 - Los estados de vehículo son disponible, asignado, en servicio, en mantenimiento y fuera de servicio. Los conductores pueden activarse o desactivarse.
 - Los vencimientos de documentación y licencias aparecen señalados en la lista. Cada creación, edición o cambio de estado queda asociado al usuario que lo realizó en `audit_logs`; además, cada registro conserva el usuario y fecha de su última actualización.
 - `GET /api/vehicles?search=texto`, `POST /api/vehicles`, `PUT /api/vehicles/{id}`, `PATCH /api/vehicles/{id}/status`.
 - `GET /api/drivers?search=texto`, `POST /api/drivers`, `PUT /api/drivers/{id}`, `PATCH /api/drivers/{id}/status`.
 
-La asignación de unidades y conductores y sus validaciones de disponibilidad y solapamiento se incorporan en la siguiente etapa operativa.
-
 ## Servicios
 
-La sección **Servicios** muestra por defecto el calendario mensual, con alternativas de semana y día, o una lista cronológica del mismo período. Permite navegar fechas, filtrar por estado y buscar por cliente, tipo o recorrido. ADMIN y OPERADOR pueden crear, editar y cambiar el estado de los servicios; cada cambio queda auditado. Los servicios nuevos parten pendientes de asignación.
+La sección **Servicios** muestra por defecto el calendario mensual, con alternativas de semana y día, o una lista cronológica del mismo período. La vista semanal distribuye los viajes en columnas por día y franjas horarias. Permite navegar fechas, filtrar por estado y buscar por cliente, tipo o recorrido. ADMIN y OPERADOR pueden crear, editar y cambiar el estado de los servicios; cada cambio queda auditado. Los servicios nuevos parten pendientes de asignación.
 
 - `GET /api/services?from=2026-05-01&to=2026-05-31&search=texto&status=PROGRAMADO` — `search` y `status` son opcionales.
-- `POST /api/services` — crea un servicio asociado a un cliente.
-- `PUT /api/services/{id}` — edita los datos del servicio.
+- `POST /api/services` — crea un servicio asociado a un cliente y opcionalmente un vehículo y conductor.
+- `PUT /api/services/{id}` — edita los datos y asignaciones del servicio.
 - `PATCH /api/services/{id}/status` — cambia el estado.
 
-La API valida que la finalización estimada sea posterior al inicio y que el cliente exista. La asignación de vehículo y conductor, y la prevención de solapamientos, se agregan con la siguiente etapa operativa.
+La API valida que la finalización estimada sea posterior al inicio y que el cliente exista. Para iniciar un viaje se requieren vehículo y conductor. La asignación valida capacidad, estado del vehículo, estado y vigencia de licencia del conductor, y evita superponer servicios activos para cualquiera de los dos recursos.
 
 ## Configuración local
 
@@ -67,7 +65,7 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 
 1. Base técnica, modelo inicial, autenticación y roles — completado.
 2. Clientes, vehículos y conductores — completado.
-3. Servicios con calendario y lista — implementado; cotizaciones y conversión a servicio pendientes.
-4. Cotizaciones, asignaciones y validación de disponibilidad.
+3. Servicios con calendario mensual, semanal por horario, diario y lista — implementado; cotizaciones y conversión a servicio pendientes.
+4. Asignaciones, validación de capacidad y disponibilidad — implementado; cotizaciones pendientes.
 5. Novedades, panel conectado a datos e informes.
 6. Verificación de flujos, documentación y preparación para operación.

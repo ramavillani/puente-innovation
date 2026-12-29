@@ -10,4 +10,12 @@ public interface ServiceRepository extends JpaRepository<ServiceEntity, Long> {
     @Query("select s from ServiceEntity s join fetch s.client c where s.startsAt >= :from and s.startsAt < :until and (:status is null or s.status = :status) and (:term = '' or lower(c.name) like concat('%', :term, '%') or lower(s.serviceType) like concat('%', :term, '%') or lower(s.origin) like concat('%', :term, '%') or lower(s.destination) like concat('%', :term, '%')) order by s.startsAt, s.id")
     List<ServiceEntity> search(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until,
                                @Param("term") String term, @Param("status") ServiceStatus status);
+
+    @Query("select (count(s) > 0) from ServiceEntity s where s.id <> :excludeId and s.assignedVehicle.id = :vehicleId and s.status not in (com.turismoelpuente.service.ServiceStatus.CANCELADO, com.turismoelpuente.service.ServiceStatus.FINALIZADO) and s.startsAt < :endsAt and s.endsAt > :startsAt")
+    boolean hasVehicleOverlap(@Param("vehicleId") Long vehicleId, @Param("excludeId") Long excludeId,
+                              @Param("startsAt") LocalDateTime startsAt, @Param("endsAt") LocalDateTime endsAt);
+
+    @Query("select (count(s) > 0) from ServiceEntity s where s.id <> :excludeId and s.assignedDriver.id = :driverId and s.status not in (com.turismoelpuente.service.ServiceStatus.CANCELADO, com.turismoelpuente.service.ServiceStatus.FINALIZADO) and s.startsAt < :endsAt and s.endsAt > :startsAt")
+    boolean hasDriverOverlap(@Param("driverId") Long driverId, @Param("excludeId") Long excludeId,
+                             @Param("startsAt") LocalDateTime startsAt, @Param("endsAt") LocalDateTime endsAt);
 }

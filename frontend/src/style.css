@@ -284,6 +284,62 @@ button { -webkit-tap-highlight-color: transparent; }
 .service-list-row > svg { color: #8a96a2; }
 .service-modal { width: min(100%, 760px); max-height: calc(100vh - 48px); overflow-y: auto; }
 .service-assignment-note { border: 1px solid #e5ebef; border-radius: 5px; padding: 9px 11px; color: #647789; background: #f7f9fa; font-size: 9px; }
+.service-assignment-note.assignment-ready { border-color: #c9e4d5; color: #286a4b; background: #f1faf4; }
+.assignment-label { display: inline-flex; align-items: center; gap: 5px; }
+.assignment-label svg { color: var(--red); }
+.week-timeline-scroll { max-height: min(72vh, 820px); overflow: auto; }
+.week-timeline { min-width: 920px; }
+.week-timeline-head { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 58px repeat(7, minmax(115px, 1fr)); border-bottom: 1px solid #dfe5e9; background: #fff; }
+.week-timeline-head > div { min-height: 53px; display: flex; align-items: center; justify-content: center; gap: 7px; border-left: 1px solid #edf0f2; color: #687b8d; font-size: 9px; text-transform: capitalize; }
+.week-timeline-head > div:first-child { border-left: 0; }
+.week-timeline-head small { font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.week-timeline-head strong { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #30485e; font-size: 11px; }
+.week-timeline-head .today strong { color: #fff; background: var(--red); }
+.week-timeline-body { display: grid; grid-template-columns: 58px repeat(7, minmax(115px, 1fr)); }
+.week-time-axis { display: grid; grid-template-rows: repeat(24, var(--hour-height)); }
+.week-time-axis > div { position: relative; top: -6px; padding-right: 7px; color: #8996a1; font-size: 8px; text-align: right; }
+.week-day-column { position: relative; display: grid; grid-template-rows: repeat(24, var(--hour-height)); border-left: 1px solid #edf0f2; }
+.week-hour-line { border-top: 1px solid #e9edf0; }
+.week-hour-line::after { position: absolute; left: 0; right: 0; border-top: 1px dashed #f1f3f5; content: ''; }
+.week-event { position: absolute; left: 3px; right: 3px; z-index: 1; display: flex; flex-direction: column; gap: 4px; overflow: hidden; border: 0; border-left: 3px solid #526f8b; border-radius: 4px; padding: 6px; text-align: left; cursor: pointer; }
+.week-event strong, .week-event span, .week-event small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-event strong { font-size: 8px; }
+.week-event span, .week-event small { font-size: 7px; }
+.week-event small { opacity: .78; }
+.fleet-gallery-panel { overflow: hidden; }
+.fleet-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 15px; background: #f5f7f9; }
+.fleet-type-card { min-width: 0; overflow: hidden; border: 1px solid #e2e7ea; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px #18364d0a; transition: border-color .16s, transform .16s, box-shadow .16s; }
+.fleet-type-card.chosen { border-color: #c82d36; box-shadow: 0 0 0 2px #c82d361a; }
+.fleet-type-card:hover { transform: translateY(-2px); box-shadow: 0 7px 18px #18364d13; }
+.fleet-type-main { width: 100%; display: block; border: 0; padding: 0; color: inherit; background: #fff; text-align: left; cursor: pointer; }
+.fleet-type-visual { position: relative; height: 145px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; overflow: hidden; color: #edf4f8; background: linear-gradient(135deg, #14324b, #2c5774 58%, #7895a5); }
+.fleet-type-visual::before, .fleet-type-visual::after { position: absolute; left: -8%; right: -8%; height: 1px; background: #ffffff24; content: ''; transform: rotate(-8deg); }
+.fleet-type-visual::before { top: 34%; }.fleet-type-visual::after { bottom: 28%; }
+.fleet-type-visual svg, .fleet-type-visual small { position: relative; z-index: 1; }
+.fleet-type-visual small { color: #d7e3ea; font-size: 7px; font-weight: 800; letter-spacing: .17em; }
+.fleet-capacity-badge { position: absolute; top: 12px; right: 12px; z-index: 2; border-radius: 99px; padding: 6px 10px; color: #fff; background: var(--red); font-size: 9px; font-weight: 800; }
+.fleet-type-copy { padding: 13px 14px 10px; }
+.fleet-type-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fleet-type-title h2, .fleet-units-block h2 { margin: 0; color: var(--navy); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 26px; font-weight: 800; text-transform: uppercase; }
+.fleet-type-title span { color: #758696; font-size: 8px; white-space: nowrap; }
+.fleet-type-copy > p { margin: 1px 0 10px; color: #8794a0; font-size: 8px; }
+.fleet-spec { display: flex; align-items: center; gap: 7px; margin-top: 7px; color: #526679; font-size: 9px; }
+.fleet-spec svg, .luggage-mark { color: var(--red); }
+.luggage-mark { width: 15px; font-size: 14px; text-align: center; }
+.fleet-availability { margin-top: 11px; border-top: 1px solid #edf0f2; padding-top: 8px; color: #7b8995; font-size: 8px; }
+.fleet-type-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-top: 1px solid #edf0f2; padding: 8px 12px; }
+.fleet-type-actions .text-action { margin: 0; font-size: 8px; }
+.fleet-add-unit { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 5px; color: #758696; background: transparent; font-size: 8px; font-weight: 700; cursor: pointer; }
+.fleet-add-unit:hover { color: var(--red); }
+.fleet-units-block { border-top: 1px solid #e5eaee; }
+.fleet-units-block > header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; }
+.fleet-units-block .eyebrow { margin-bottom: 3px; }
+.fleet-units-block h2 { font-size: 22px; }
+.fleet-units-block > header > span { color: #7a8996; font-size: 9px; }
+.fleet-no-units { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #edf0f2; padding: 20px 16px; color: #718292; font-size: 10px; }
+.fleet-no-units .text-action { margin: 0; }
+@media (max-width: 1000px) { .fleet-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .fleet-type-grid { grid-template-columns: 1fr; padding: 10px; } .fleet-type-visual { height: 128px; } .week-timeline { min-width: 830px; } .week-timeline-head, .week-timeline-body { grid-template-columns: 48px repeat(7, minmax(110px, 1fr)); } .week-time-axis > div { padding-right: 4px; font-size: 7px; } }
 
 @media (max-width: 1160px) {
   .app-header { grid-template-columns: 220px minmax(0, 1fr) auto; gap: 15px; padding-right: 24px; padding-left: 24px; }

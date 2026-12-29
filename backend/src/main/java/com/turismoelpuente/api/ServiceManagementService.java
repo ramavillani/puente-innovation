@@ -2,6 +2,11 @@ package com.turismoelpuente.api;
 
 import com.turismoelpuente.client.ClientEntity;
 import com.turismoelpuente.client.ClientRepository;
+import com.turismoelpuente.driver.DriverEntity;
+import com.turismoelpuente.driver.DriverRepository;
+import com.turismoelpuente.fleet.VehicleEntity;
+import com.turismoelpuente.fleet.VehicleRepository;
+import com.turismoelpuente.fleet.VehicleStatus;
 import com.turismoelpuente.service.ServiceEntity;
 import com.turismoelpuente.service.ServiceRepository;
 import com.turismoelpuente.service.ServiceStatus;
@@ -22,9 +27,12 @@ public class ServiceManagementService {
     private final ServiceRepository services;
     private final ClientRepository clients;
     private final UserRepository users;
+    private final VehicleRepository vehicles;
+    private final DriverRepository drivers;
     private final AuditLogService audit;
-    public ServiceManagementService(ServiceRepository services, ClientRepository clients, UserRepository users, AuditLogService audit) {
-        this.services = services; this.clients = clients; this.users = users; this.audit = audit;
+    public ServiceManagementService(ServiceRepository services, ClientRepository clients, UserRepository users,
+                                    VehicleRepository vehicles, DriverRepository drivers, AuditLogService audit) {
+        this.services = services; this.clients = clients; this.users = users; this.vehicles = vehicles; this.drivers = drivers; this.audit = audit;
     }
     @Transactional(readOnly = true)
     public List<ServiceResponse> list(LocalDate from, LocalDate to, String search, ServiceStatus status) {
@@ -38,9 +46,12 @@ public class ServiceManagementService {
         ClientEntity client = clients.findById(request.clientId()).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
         UserEntity actor = actor(actorEmail);
         Fields fields = fields(request);
+        Assignment assignment = assignment(request, 0L);
+        validateBeforeStart(request.status(), assignment);
         ServiceEntity service = services.save(new ServiceEntity(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(),
                 fields.origin(), fields.destination(), fields.intermediateStops(), request.passengerCount(), request.luggageCount(),
-                fields.requestedUnitType(), request.quotedAmount(), fields.currency(), request.status(), fields.observations(), actor));
+                fields.requestedUnitType(), request.quotedAmount(), fields.currency(), request.status(), fields.observations(),
+                assignment.vehicle(), assignment.driver(), actor));
         audit.record(actorEmail, "CREATED", "SERVICE", service.getId());
         return response(service);
     }
@@ -49,14 +60,17 @@ public class ServiceManagementService {
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
         ClientEntity client = clients.findById(request.clientId()).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
         Fields fields = fields(request);
+        Assignment assignment = assignment(request, id);
+        validateBeforeStart(request.status(), assignment);
         service.update(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(), fields.origin(), fields.destination(),
                 fields.intermediateStops(), request.passengerCount(), request.luggageCount(), fields.requestedUnitType(), request.quotedAmount(),
-                fields.currency(), request.status(), fields.observations(), actor(actorEmail));
+                fields.currency(), request.status(), fields.observations(), assignment.vehicle(), assignment.driver(), actor(actorEmail));
         audit.record(actorEmail, "UPDATED", "SERVICE", id);
         return response(service);
     }
     public ServiceResponse setStatus(long id, ServiceStatus status, String actorEmail) {
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
+        validateBeforeStart(status, new Assignment(service.getAssignedVehicle(), service.getAssignedDriver()));
         service.setStatus(status, actor(actorEmail));
         audit.record(actorEmail, "STATUS_CHANGED", "SERVICE", id);
         return response(service);
@@ -67,6 +81,38 @@ public class ServiceManagementService {
         }
     }
     private UserEntity actor(String email) { return users.findByEmailIgnoreCase(email).orElseThrow(); }
+    private Assignment assignment(ServiceRequest request, long serviceId) {
+        VehicleEntity vehicle = request.assignedVehicleId() == null ? null : vehicles.findById(request.assignedVehicleId())
+                .orElseThrow(() -> new EntityNotFoundException("Vehículo no encontrado"));
+        DriverEntity driver = request.assignedDriverId() == null ? null : drivers.findById(request.assignedDriverId())
+                .orElseThrow(() -> new EntityNotFoundException("Conductor no encontrado"));
+        if (vehicle != null) {
+            if (vehicle.getStatus() == VehicleStatus.MANTENIMIENTO || vehicle.getStatus() == VehicleStatus.FUERA_DE_SERVICIO) {
+                throw new IllegalArgumentException("No se puede asignar un vehículo en mantenimiento o fuera de servicio");
+            }
+            if (vehicle.getPassengerCapacity() < request.passengerCount()) {
+                throw new IllegalArgumentException("La capacidad del vehículo no alcanza para la cantidad de pasajeros");
+            }
+            if (services.hasVehicleOverlap(vehicle.getId(), serviceId, request.startsAt(), request.endsAt())) {
+                throw new IllegalArgumentException("Ese vehículo ya tiene otro servicio en ese horario");
+            }
+        }
+        if (driver != null) {
+            if (!driver.isActive()) throw new IllegalArgumentException("No se puede asignar un conductor inactivo");
+            if (driver.getLicenseExpiresAt() != null && driver.getLicenseExpiresAt().isBefore(request.startsAt().toLocalDate())) {
+                throw new IllegalArgumentException("La licencia del conductor no estará vigente para la fecha del servicio");
+            }
+            if (services.hasDriverOverlap(driver.getId(), serviceId, request.startsAt(), request.endsAt())) {
+                throw new IllegalArgumentException("Ese conductor ya tiene otro servicio en ese horario");
+            }
+        }
+        return new Assignment(vehicle, driver);
+    }
+    private static void validateBeforeStart(ServiceStatus status, Assignment assignment) {
+        if (status == ServiceStatus.EN_CURSO && (assignment.vehicle() == null || assignment.driver() == null)) {
+            throw new IllegalArgumentException("Antes de iniciar el viaje, asigná un vehículo y un conductor");
+        }
+    }
     private static Fields fields(ServiceRequest request) {
         return new Fields(request.serviceType().strip(), request.origin().strip(), request.destination().strip(), clean(request.intermediateStops()),
                 clean(request.requestedUnitType()), request.currency().strip().toUpperCase(Locale.ROOT), clean(request.observations()));
@@ -76,9 +122,14 @@ public class ServiceManagementService {
         return new ServiceResponse(service.getId(), "S-" + String.format(Locale.ROOT, "%05d", service.getId()), service.getClient().getId(),
                 service.getClient().getName(), service.getServiceType(), service.getTripType(), service.getStartsAt(), service.getEndsAt(),
                 service.getOrigin(), service.getDestination(), service.getIntermediateStops(), service.getPassengerCount(), service.getLuggageCount(),
-                service.getRequestedUnitType(), service.getQuotedAmount(), service.getCurrency(), service.getStatus(), service.getObservations(),
+                service.getRequestedUnitType(), service.getAssignedVehicle() == null ? null : service.getAssignedVehicle().getId(),
+                service.getAssignedVehicle() == null ? null : service.getAssignedVehicle().getRegistration(),
+                service.getAssignedDriver() == null ? null : service.getAssignedDriver().getId(),
+                service.getAssignedDriver() == null ? null : service.getAssignedDriver().getFullName(),
+                service.getQuotedAmount(), service.getCurrency(), service.getStatus(), service.getObservations(),
                 service.getCreatedAt(), service.getUpdatedAt(), service.getCreatedByName(), service.getUpdatedByName());
     }
+    private record Assignment(VehicleEntity vehicle, DriverEntity driver) {}
     private record Fields(String serviceType, String origin, String destination, String intermediateStops,
                           String requestedUnitType, String currency, String observations) {}
 }
