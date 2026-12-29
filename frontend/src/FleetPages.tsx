@@ -15,7 +15,6 @@ const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', 
 export function FleetPage() {
   const [tab, setTab] = useState<'vehicles' | 'drivers'>('vehicles');
   return <>
-    <div className="breadcrumb"><span>OPERATIVA</span><b>/</b> FLOTA Y CONDUCTORES</div>
     <div className="fleet-tabs" role="tablist" aria-label="Administración de flota">
       <button className={tab === 'vehicles' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'vehicles'} onClick={() => setTab('vehicles')}>Vehículos</button>
       <button className={tab === 'drivers' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'drivers'} onClick={() => setTab('drivers')}>Conductores</button>
@@ -80,7 +79,6 @@ function VehiclesPage() {
         </tr>)}</tbody>
       </table></div>}
     </section>
-    <footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Flota <b>·</b> Capacidades por unidad</span></footer>
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal fleet-modal" role="dialog" aria-modal="true" aria-labelledby="vehicle-form-title">
       <header className="modal-header"><div><div className="eyebrow">DATOS DE LA UNIDAD</div><h2 id="vehicle-form-title">{editing ? 'Editar vehículo' : 'Nuevo vehículo'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
@@ -152,7 +150,7 @@ function DriversPage() {
         <td>{driver.phone || driver.email || '—'}</td><td><span className={driver.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{driver.active ? 'Activo' : 'Inactivo'}</span></td>
         <td><div className="row-actions"><button title="Editar conductor" aria-label={`Editar ${driver.fullName}`} onClick={() => openEdit(driver)}><Pencil size={15} /></button><button title={driver.active ? 'Desactivar conductor' : 'Activar conductor'} aria-label={`${driver.active ? 'Desactivar' : 'Activar'} ${driver.fullName}`} onClick={() => toggleActive(driver)}><Power size={15} /></button></div></td>
       </tr>)}</tbody></table></div>}
-    </section><footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Conductores <b>·</b> Licencias y datos personales</span></footer>
+    </section>
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="driver-form-title">
       <header className="modal-header"><div><div className="eyebrow">DATOS DEL CONDUCTOR</div><h2 id="driver-form-title">{editing ? 'Editar conductor' : 'Nuevo conductor'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
