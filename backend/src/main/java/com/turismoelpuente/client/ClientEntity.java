@@ -2,6 +2,8 @@ package com.turismoelpuente.client;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,6 +19,9 @@ public class ClientEntity {
     private Long id;
     @Column(nullable = false, length = 160)
     private String name;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "client_type", nullable = false, length = 24)
+    private ClientType type = ClientType.SIN_CLASIFICAR;
     @Column(name = "contact_name", length = 160)
     private String contactName;
     @Column(length = 254)
@@ -36,7 +41,8 @@ public class ClientEntity {
 
     protected ClientEntity() {}
 
-    public ClientEntity(String name, String contactName, String email, String phone, String taxId, String notes) {
+    public ClientEntity(ClientType type, String name, String contactName, String email, String phone, String taxId, String notes) {
+        this.type = type;
         this.name = name;
         this.contactName = contactName;
         this.email = email;
@@ -57,6 +63,7 @@ public class ClientEntity {
 
     public Long getId() { return id; }
     public String getName() { return name; }
+    public ClientType getType() { return type; }
     public String getContactName() { return contactName; }
     public String getEmail() { return email; }
     public String getPhone() { return phone; }
@@ -66,7 +73,8 @@ public class ClientEntity {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    public void update(String name, String contactName, String email, String phone, String taxId, String notes) {
+    public void update(ClientType type, String name, String contactName, String email, String phone, String taxId, String notes) {
+        this.type = type;
         this.name = name;
         this.contactName = contactName;
         this.email = email;

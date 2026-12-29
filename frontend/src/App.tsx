@@ -77,7 +77,7 @@ function HomePage({ user }: { user: User }) {
   </>;
 }
 
-const emptyClient: ClientInput = { name: '', contactName: '', email: '', phone: '', taxId: '', notes: '' };
+const emptyClient: ClientInput = { type: 'PERSONA', name: '', contactName: '', email: '', phone: '', taxId: '', notes: '' };
 
 function ClientsPage() {
   const token = getToken() ?? '';
@@ -105,7 +105,7 @@ function ClientsPage() {
   function openNew() { setEditing(null); setForm({ ...emptyClient }); setError(''); setModal(true); }
   function openEdit(client: Client) {
     setEditing(client);
-    setForm({ name: client.name, contactName: client.contactName ?? '', email: client.email ?? '', phone: client.phone ?? '', taxId: client.taxId ?? '', notes: client.notes ?? '' });
+    setForm({ type: client.type, name: client.name, contactName: client.contactName ?? '', email: client.email ?? '', phone: client.phone ?? '', taxId: client.taxId ?? '', notes: client.notes ?? '' });
     setError('');
     setModal(true);
   }
@@ -137,14 +137,15 @@ function ClientsPage() {
     </section>
     <section className="clients-panel">
       <div className="clients-toolbar">
-        <label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, contacto, email o CUIT" aria-label="Buscar clientes" /></label>
+        <label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, contacto, email o CUIT/CUIL" aria-label="Buscar clientes" /></label>
         <span className="record-count">{clients.length} {clients.length === 1 ? 'cliente' : 'clientes'}</span>
       </div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
       {loading ? <div className="table-empty">Cargando clientes…</div> : clients.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay clientes'}</strong><span>{search ? 'Probá con otro término.' : 'Agregá el primer cliente para comenzar a organizar la operación.'}</span>{!search && <button className="text-action" onClick={openNew}>Crear primer cliente <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table">
-        <thead><tr><th>CLIENTE</th><th>CONTACTO</th><th>EMAIL</th><th>TELÉFONO</th><th>CUIT / ID FISCAL</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead>
+        <thead><tr><th>CLIENTE</th><th>TIPO</th><th>CONTACTO</th><th>EMAIL</th><th>TELÉFONO</th><th>CUIT / CUIL</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead>
         <tbody>{clients.map(client => <tr key={client.id} className={client.active ? '' : 'inactive-row'}>
           <td><strong>{client.name}</strong>{client.notes && <small>{client.notes}</small>}</td>
+          <td>{client.type === 'EMPRESA' ? 'Empresa' : client.type === 'PERSONA' ? 'Persona' : 'Sin clasificar'}</td>
           <td>{client.contactName || '—'}</td><td>{client.email || '—'}</td><td>{client.phone || '—'}</td><td>{client.taxId || '—'}</td>
           <td><span className={client.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{client.active ? 'Activo' : 'Inactivo'}</span></td>
           <td><div className="row-actions"><button title="Editar cliente" aria-label={`Editar ${client.name}`} onClick={() => openEdit(client)}><Pencil size={15} /></button><button title={client.active ? 'Desactivar cliente' : 'Activar cliente'} aria-label={`${client.active ? 'Desactivar' : 'Activar'} ${client.name}`} onClick={() => toggleStatus(client)}><Power size={15} /></button></div></td>
@@ -156,9 +157,10 @@ function ClientsPage() {
       <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="client-form-title">
         <header className="modal-header"><div><div className="eyebrow">DATOS DEL CLIENTE</div><h2 id="client-form-title">{editing ? 'Editar cliente' : 'Nuevo cliente'}</h2></div><button className="modal-close" type="button" onClick={closeModal} aria-label="Cerrar"><X size={18} /></button></header>
         <form onSubmit={save} className="client-form">
-          <label className="form-field full-field">Razón social o nombre<input autoFocus value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required maxLength={160} /></label>
-          <label className="form-field">CUIT / ID fiscal<input value={form.taxId} onChange={e => setForm({ ...form, taxId: e.target.value })} maxLength={20} /></label>
-          <label className="form-field">Persona de contacto<input value={form.contactName} onChange={e => setForm({ ...form, contactName: e.target.value })} maxLength={160} /></label>
+          <label className="form-field">Tipo de cliente<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as ClientInput['type'], contactName: e.target.value === 'PERSONA' ? '' : form.contactName })}><option value="PERSONA">Persona</option><option value="EMPRESA">Empresa</option>{editing?.type === 'SIN_CLASIFICAR' && <option value="SIN_CLASIFICAR">Sin clasificar</option>}</select></label>
+          <label className="form-field">{form.type === 'EMPRESA' ? 'CUIT (opcional)' : 'CUIL o CUIT (opcional)'}<input value={form.taxId} onChange={e => setForm({ ...form, taxId: e.target.value })} maxLength={20} /></label>
+          <label className="form-field full-field">{form.type === 'EMPRESA' ? 'Razón social' : 'Nombre y apellido'}<input autoFocus value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required maxLength={160} /></label>
+          {form.type === 'EMPRESA' && <label className="form-field full-field">Persona de contacto (opcional)<input value={form.contactName} onChange={e => setForm({ ...form, contactName: e.target.value })} maxLength={160} /></label>}
           <label className="form-field">Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={254} /></label>
           <label className="form-field">Teléfono<input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={40} /></label>
           <label className="form-field full-field">Notas<textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1500} rows={3} /></label>

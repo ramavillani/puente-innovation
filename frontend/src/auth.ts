@@ -1,11 +1,12 @@
 export type Role = 'ADMIN' | 'OPERADOR' | 'CONDUCTOR';
 export type User = { id: number; email: string; fullName: string; roles: Role[] };
 export type Session = { accessToken: string; tokenType: 'Bearer'; expiresInSeconds: number; user: User };
+export type ClientType = 'PERSONA' | 'EMPRESA' | 'SIN_CLASIFICAR';
 export type Client = {
-  id: number; name: string; contactName: string | null; email: string | null; phone: string | null;
+  id: number; type: ClientType; name: string; contactName: string | null; email: string | null; phone: string | null;
   taxId: string | null; notes: string | null; active: boolean; createdAt: string; updatedAt: string;
 };
-export type ClientInput = { name: string; contactName: string; email: string; phone: string; taxId: string; notes: string };
+export type ClientInput = { type: ClientType; name: string; contactName: string; email: string; phone: string; taxId: string; notes: string };
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);

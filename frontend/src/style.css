@@ -153,9 +153,10 @@ button { -webkit-tap-highlight-color: transparent; }
 .modal-header h2 { margin: 5px 0 0; color: var(--navy); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 31px; font-weight: 700; }
 .client-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
 .form-field { display: grid; gap: 6px; color: #475b6e; font-size: 9px; font-weight: 700; }
-.form-field input, .form-field textarea { width: 100%; border: 1px solid #dce2e7; border-radius: 5px; padding: 10px; color: #203449; background: #fbfcfd; font-size: 10px; font-weight: 500; outline: none; resize: vertical; }
-.form-field input { height: 37px; }
-.form-field input:focus, .form-field textarea:focus { border-color: #637f98; box-shadow: 0 0 0 3px #637f981c; }
+.form-field input, .form-field select, .form-field textarea { width: 100%; border: 1px solid #dce2e7; border-radius: 5px; padding: 10px; color: #203449; background: #fbfcfd; font-size: 10px; font-weight: 500; outline: none; resize: vertical; }
+.form-field input, .form-field select { height: 37px; }
+.form-field select { cursor: pointer; }
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: #637f98; box-shadow: 0 0 0 3px #637f981c; }
 .full-field { grid-column: 1 / -1; }
 .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 9px; margin-top: 4px; border-top: 1px solid #e9edf0; padding-top: 14px; }
 .cancel-button { height: 40px; border: 1px solid #dce2e7; border-radius: 5px; padding: 0 14px; color: #526477; background: #fff; font-size: 9px; font-weight: 700; cursor: pointer; }

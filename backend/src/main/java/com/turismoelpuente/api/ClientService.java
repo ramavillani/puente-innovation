@@ -2,6 +2,7 @@ package com.turismoelpuente.api;
 
 import com.turismoelpuente.client.ClientEntity;
 import com.turismoelpuente.client.ClientRepository;
+import com.turismoelpuente.client.ClientType;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +26,7 @@ public class ClientService {
     public ClientResponse create(ClientRequest request) {
         Fields fields = fields(request);
         checkTaxId(fields.taxId(), null);
-        return response(clients.save(new ClientEntity(fields.name(), fields.contactName(), fields.email(),
+        return response(clients.save(new ClientEntity(fields.type(), fields.name(), fields.contactName(), fields.email(),
                 fields.phone(), fields.taxId(), fields.notes())));
     }
 
@@ -33,7 +34,7 @@ public class ClientService {
         ClientEntity client = clients.findById(id).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
         Fields fields = fields(request);
         checkTaxId(fields.taxId(), id);
-        client.update(fields.name(), fields.contactName(), fields.email(), fields.phone(), fields.taxId(), fields.notes());
+        client.update(fields.type(), fields.name(), fields.contactName(), fields.email(), fields.phone(), fields.taxId(), fields.notes());
         return response(client);
     }
 
@@ -46,11 +47,11 @@ public class ClientService {
     private void checkTaxId(String taxId, Long currentId) {
         if (taxId == null) return;
         clients.findByTaxIdIgnoreCase(taxId).filter(existing -> !existing.getId().equals(currentId))
-                .ifPresent(existing -> { throw new IllegalArgumentException("Ya existe un cliente con ese CUIT o identificador fiscal"); });
+                .ifPresent(existing -> { throw new IllegalArgumentException("Ya existe un cliente con ese CUIT/CUIL"); });
     }
 
     private static Fields fields(ClientRequest request) {
-        return new Fields(request.name().strip(), clean(request.contactName()), clean(request.email()),
+        return new Fields(request.type(), request.name().strip(), clean(request.contactName()), clean(request.email()),
                 clean(request.phone()), clean(request.taxId()), clean(request.notes()));
     }
 
@@ -60,9 +61,9 @@ public class ClientService {
     }
 
     private static ClientResponse response(ClientEntity client) {
-        return new ClientResponse(client.getId(), client.getName(), client.getContactName(), client.getEmail(),
+        return new ClientResponse(client.getId(), client.getType(), client.getName(), client.getContactName(), client.getEmail(),
                 client.getPhone(), client.getTaxId(), client.getNotes(), client.isActive(), client.getCreatedAt(), client.getUpdatedAt());
     }
 
-    private record Fields(String name, String contactName, String email, String phone, String taxId, String notes) {}
+    private record Fields(ClientType type, String name, String contactName, String email, String phone, String taxId, String notes) {}
 }

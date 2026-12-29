@@ -12,7 +12,7 @@ Aplicación interna para centralizar la operación de Turismo El Puente. La Fase
 
 ## Módulo de clientes
 
-Los roles `ADMIN` y `OPERADOR` pueden consultar y administrar clientes. Cada registro admite nombre o razón social (obligatorio), persona de contacto, email, teléfono, CUIT o ID fiscal (único si se informa) y notas. Los registros se pueden activar o desactivar; no se eliminan para preservar el historial.
+Los roles `ADMIN` y `OPERADOR` pueden consultar y administrar clientes persona o empresa. El tipo de cliente y el nombre (nombre y apellido o razón social) son obligatorios. La persona de contacto solo se solicita para empresas y es opcional. Email, teléfono, CUIT/CUIL y notas también son opcionales; el identificador tributario es único cuando se informa. Los registros se pueden activar o desactivar; no se eliminan para preservar el historial.
 
 - `GET /api/clients?search=texto`: lista y búsqueda por nombre, contacto, email, teléfono o CUIT.
 - `POST /api/clients`: crea un cliente.
