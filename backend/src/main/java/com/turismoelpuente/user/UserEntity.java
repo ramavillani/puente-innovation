@@ -24,8 +24,11 @@ public class UserEntity {
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getFullName() { return fullName; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+    public void setRoles(Set<RoleEntity> roles) { this.roles = roles; }
     public Set<RoleEntity> getRoles() { return roles; }
 }

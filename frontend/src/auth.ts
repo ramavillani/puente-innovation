@@ -1,5 +1,5 @@
 export type Role = 'ADMIN' | 'OPERADOR' | 'CONDUCTOR';
-export type User = { id: number; email: string; fullName: string; roles: Role[] };
+export type User = { id: number; email: string; fullName: string; roles: Role[]; enabled: boolean };
 export type Session = { accessToken: string; tokenType: 'Bearer'; expiresInSeconds: number; user: User };
 export type ClientType = 'PERSONA' | 'EMPRESA' | 'SIN_CLASIFICAR';
 export type Client = {
@@ -7,6 +7,8 @@ export type Client = {
   taxId: string | null; notes: string | null; active: boolean; createdAt: string; updatedAt: string;
 };
 export type ClientInput = { type: ClientType; name: string; contactName: string; email: string; phone: string; taxId: string; notes: string };
+export type CreateUserInput = { email: string; password: string; fullName: string; roles: Role[] };
+export type UpdateUserInput = { fullName: string; roles: Role[] };
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -27,6 +29,11 @@ export const signIn = (email: string, password: string) => request<Session>('/au
   method: 'POST', body: JSON.stringify({ email, password }),
 });
 export const getCurrentUser = (token: string) => request<User>('/auth/me', {}, token);
+export const changePassword = (token: string, currentPassword: string, newPassword: string) => request<{ message: string }>('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }, token);
+export const listUsers = (token: string) => request<User[]>('/users', {}, token);
+export const createUser = (token: string, data: CreateUserInput) => request<User>('/users', { method: 'POST', body: JSON.stringify(data) }, token);
+export const updateUser = (token: string, id: number, data: UpdateUserInput) => request<User>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const setUserEnabled = (token: string, id: number, enabled: boolean) => request<User>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ enabled }) }, token);
 export const listClients = (token: string, search = '') => request<Client[]>(`/clients${search ? `?search=${encodeURIComponent(search)}` : ''}`, {}, token);
 export const createClient = (token: string, data: ClientInput) => request<Client>('/clients', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateClient = (token: string, id: number, data: ClientInput) => request<Client>(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);

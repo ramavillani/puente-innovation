@@ -50,7 +50,23 @@ button { -webkit-tap-highlight-color: transparent; }
 .nav-link.active { color: #fff; cursor: pointer; }
 .nav-link.active::after { position: absolute; right: 0; bottom: 18px; left: 0; height: 2px; background: var(--red); content: ''; }
 .nav-link:disabled { opacity: .78; }
-.account-actions { display: flex; align-items: center; gap: 10px; }
+.account-actions { position: relative; display: flex; align-items: center; gap: 10px; }
+.account-trigger { display: flex; align-items: center; gap: 11px; border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; color: #fff; background: transparent; text-align: left; cursor: pointer; transition: background .18s, border-color .18s; }
+.account-trigger:hover, .account-trigger.open { border-color: #ffffff20; background: #ffffff0b; }
+.account-trigger:focus-visible, .account-menu button:focus-visible { outline: 2px solid #8bb8dc; outline-offset: 2px; }
+.account-chevron { color: #b9c5d0; transition: transform .18s; }
+.account-trigger.open .account-chevron { transform: rotate(180deg); }
+.account-menu { position: absolute; z-index: 12; top: calc(100% + 10px); right: 0; width: 278px; overflow: hidden; border: 1px solid #e0e5e9; border-radius: 9px; padding: 7px; color: var(--ink); background: #fff; box-shadow: 0 16px 40px #06152538; }
+.account-menu-heading { display: grid; gap: 4px; overflow: hidden; border-bottom: 1px solid #edf0f2; padding: 10px 10px 12px; }
+.account-menu-heading strong { overflow: hidden; color: #183148; font-size: 11px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-heading small { overflow: hidden; color: #82909e; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 5px; padding: 10px; color: #3b5063; background: #fff; text-align: left; font-size: 10px; font-weight: 700; cursor: pointer; }
+.account-menu button:hover { color: var(--navy); background: #f3f6f8; }
+.account-menu button svg { flex: none; color: #82909e; }
+.account-menu button .admin-mark { margin-left: auto; color: var(--red); }
+.account-menu-divider { height: 1px; margin: 4px 2px; background: #edf0f2; }
+.account-menu button.account-menu-logout { color: #a9232a; }
+.account-menu button.account-menu-logout svg { color: #c4262d; }
 .avatar { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #ffffff30; border-radius: 50%; color: #fff; background: #ffffff17; font-size: 11px; font-weight: 800; }
 .user { display: grid; gap: 4px; min-width: 90px; }
 .user strong { overflow: hidden; max-width: 150px; color: #fff; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -162,6 +178,30 @@ button { -webkit-tap-highlight-color: transparent; }
 .cancel-button { height: 40px; border: 1px solid #dce2e7; border-radius: 5px; padding: 0 14px; color: #526477; background: #fff; font-size: 9px; font-weight: 700; cursor: pointer; }
 .save-button { height: 40px; }
 .save-button:disabled { opacity: .6; cursor: wait; }
+.settings-heading { margin-bottom: 22px; }
+.settings-heading h1 { margin: 6px 0 3px; color: var(--navy); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 50px; font-weight: 800; line-height: .98; }
+.settings-heading p { margin: 0; color: var(--muted); font-size: 11px; }
+.settings-card { width: min(100%, 760px); border: 1px solid #e0e5e9; border-radius: 11px; padding: 24px; background: #fff; box-shadow: 0 5px 18px #18364d08; }
+.settings-card-title { display: flex; align-items: flex-start; gap: 13px; border-bottom: 1px solid #e9edf0; padding-bottom: 18px; }
+.settings-icon { width: 39px; height: 39px; flex: none; display: grid; place-items: center; border: 1px solid #f0d5d5; border-radius: 9px; color: var(--red); background: #fff7f7; }
+.settings-card-title h2 { margin: 1px 0 4px; color: #193148; font-size: 13px; font-weight: 800; }
+.settings-card-title p { margin: 0; color: #7c8996; font-size: 10px; line-height: 1.6; }
+.settings-form { display: grid; gap: 14px; max-width: 480px; padding-top: 18px; }
+.success-message { margin: 0; border-radius: 5px; padding: 10px; color: #28704d; background: #edf8f1; font-size: 10px; }
+.users-table { min-width: 680px; }
+.role-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.role-chips span { border: 1px solid #dce5eb; border-radius: 99px; padding: 5px 8px; color: #435b70; background: #f5f8fa; font-size: 8px; font-weight: 700; }
+.role-selector { min-width: 0; margin: 0; border: 1px solid #e1e6ea; border-radius: 6px; padding: 12px; }
+.role-selector legend { padding: 0 5px; color: #475b6e; font-size: 9px; font-weight: 800; }
+.role-option { display: flex; align-items: flex-start; gap: 9px; border-bottom: 1px solid #edf0f2; padding: 9px 1px; cursor: pointer; }
+.role-option:last-child { border-bottom: 0; padding-bottom: 1px; }
+.role-option input { margin: 2px 0 0; accent-color: var(--red); }
+.role-option span { display: grid; gap: 3px; }
+.role-option strong { color: #263d51; font-size: 9px; }
+.role-option small, .field-hint { color: #84909b; font-size: 8px; line-height: 1.5; }
+.role-option input:disabled { cursor: not-allowed; }
+.permission-denied { border: 1px solid #f0d9db; border-radius: 8px; padding: 16px; color: #a41f29; background: #fff8f8; font-size: 11px; }
+.admin-page-error { margin-bottom: 14px; border: 1px solid #f0d9db; border-radius: 6px; }
 
 @media (max-width: 1160px) {
   .app-header { grid-template-columns: 220px minmax(0, 1fr) auto; gap: 15px; padding-right: 24px; padding-left: 24px; }
@@ -170,7 +210,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .brand-name strong { font-size: 10px; }
   .primary-nav { gap: 13px; }
   .nav-link { font-size: 9px; letter-spacing: .06em; }
-  .user { display: none; }
+  .user { display: grid; min-width: 0; }
+  .user strong { max-width: 105px; }
 }
 @media (max-width: 860px) {
   .app-header { min-height: 70px; grid-template-columns: 1fr auto; gap: 0 12px; padding: 9px 18px 0; }
@@ -189,7 +230,9 @@ button { -webkit-tap-highlight-color: transparent; }
   .brand-logo { width: 44px; height: 39px; }
   .brand-name strong { font-size: 9px; }
   .account-actions { gap: 7px; }
-  .logout { padding: 7px 10px; }
+  .account-trigger { gap: 7px; padding: 5px; }
+  .account-trigger .user { display: none; }
+  .account-menu { width: min(278px, calc(100vw - 28px)); }
   .content { padding: 23px 16px 18px; }
   .breadcrumb { margin-bottom: 21px; }
   .welcome-row { align-items: flex-start; flex-direction: column; gap: 13px; }
@@ -214,4 +257,5 @@ button { -webkit-tap-highlight-color: transparent; }
   .login-header-label { font-size: 7px; }
   .login-card { padding: 27px 23px 22px; }
   .login-caption { font-size: 7px; }
+  .settings-card { padding: 18px; }
 }
