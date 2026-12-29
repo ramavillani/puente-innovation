@@ -156,7 +156,6 @@ function ClientsPage() {
   }
 
   return <>
-    <div className="breadcrumb"><span>OPERATIVA</span><b>/</b> CLIENTES</div>
     <section className="clients-heading">
       <div><div className="eyebrow"><i /> ETAPA 2 · DATOS MAESTROS</div><h1>Clientes</h1><p>Administrá las cuentas y los contactos de la empresa.</p></div>
       <button className="primary new-client" onClick={openNew}><Plus size={16} /> Nuevo cliente</button>
@@ -178,7 +177,6 @@ function ClientsPage() {
         </tr>)}</tbody>
       </table></div>}
     </section>
-    <footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Clientes <b>·</b> Etapa 2</span></footer>
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
       <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="client-form-title">
         <header className="modal-header"><div><div className="eyebrow">DATOS DEL CLIENTE</div><h2 id="client-form-title">{editing ? 'Editar cliente' : 'Nuevo cliente'}</h2></div><button className="modal-close" type="button" onClick={closeModal} aria-label="Cerrar"><X size={18} /></button></header>

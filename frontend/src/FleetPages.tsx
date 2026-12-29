@@ -14,16 +14,17 @@ const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', 
 
 export function FleetPage() {
   const [tab, setTab] = useState<'vehicles' | 'drivers'>('vehicles');
-  return <>
-    <div className="fleet-tabs" role="tablist" aria-label="Administración de flota">
-      <button className={tab === 'vehicles' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'vehicles'} onClick={() => setTab('vehicles')}>Vehículos</button>
-      <button className={tab === 'drivers' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={tab === 'drivers'} onClick={() => setTab('drivers')}>Conductores</button>
-    </div>
-    {tab === 'vehicles' ? <VehiclesPage /> : <DriversPage />}
-  </>;
+  return tab === 'vehicles' ? <VehiclesPage tab={tab} onTabChange={setTab} /> : <DriversPage tab={tab} onTabChange={setTab} />;
 }
 
-function VehiclesPage() {
+function FleetTabs({ active, onChange }: { active: 'vehicles' | 'drivers'; onChange: (tab: 'vehicles' | 'drivers') => void }) {
+  return <div className="fleet-tabs" role="tablist" aria-label="Administración de flota">
+    <button className={active === 'vehicles' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={active === 'vehicles'} onClick={() => onChange('vehicles')}>Vehículos</button>
+    <button className={active === 'drivers' ? 'fleet-tab active' : 'fleet-tab'} role="tab" aria-selected={active === 'drivers'} onClick={() => onChange('drivers')}>Conductores</button>
+  </div>;
+}
+
+function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabChange: (tab: 'vehicles' | 'drivers') => void }) {
   const token = getToken() ?? '';
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [search, setSearch] = useState('');
@@ -64,7 +65,7 @@ function VehiclesPage() {
     catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo cambiar el estado.'); }
   }
   return <>
-    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo vehículo</button></section>
+    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> GESTIÓN DE FLOTA</div><h1>Vehículos</h1><p>Unidades, capacidades, documentación y mantenimiento.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo vehículo</button></div></section>
     <section className="clients-panel">
       <div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por patente, tipo, marca o modelo" aria-label="Buscar vehículos" /></label><span className="record-count">{vehicles.length} {vehicles.length === 1 ? 'vehículo' : 'vehículos'}</span></div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
@@ -101,7 +102,7 @@ function VehiclesPage() {
   </>;
 }
 
-function DriversPage() {
+function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabChange: (tab: 'vehicles' | 'drivers') => void }) {
   const token = getToken() ?? '';
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [search, setSearch] = useState('');
@@ -141,7 +142,7 @@ function DriversPage() {
     catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo cambiar el estado.'); }
   }
   return <>
-    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> PERSONAL OPERATIVO</div><h1>Conductores</h1><p>Datos de contacto y vigencia de licencias.</p></div><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo conductor</button></section>
+    <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> PERSONAL OPERATIVO</div><h1>Conductores</h1><p>Datos de contacto y vigencia de licencias.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo conductor</button></div></section>
     <section className="clients-panel"><div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, DNI, teléfono o licencia" aria-label="Buscar conductores" /></label><span className="record-count">{drivers.length} {drivers.length === 1 ? 'conductor' : 'conductores'}</span></div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
       {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table fleet-table"><thead><tr><th>CONDUCTOR</th><th>DNI</th><th>LICENCIA</th><th>VENCIMIENTO</th><th>CONTACTO</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead><tbody>{drivers.map(driver => <tr key={driver.id} className={driver.active ? '' : 'inactive-row'}>
