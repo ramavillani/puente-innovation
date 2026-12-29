@@ -87,23 +87,26 @@ async function saveQuotePdf(quote: QuoteRecord) {
     return lines.length;
   };
   sectionTitle('Detalle del servicio');
-  const serviceLines = field('Tipo de servicio', text(quote.serviceType), left, y, 75);
-  const timeLines = field('Fecha y horario', `${dateTime(quote.startsAt)} a ${quote.endsAt.slice(11, 16)} hs`, 106, y, 86);
-  y += Math.max(serviceLines, timeLines) * 4.5 + 10;
-  field('Origen', text(quote.origin), left, y, 70);
-  pdf.setDrawColor(...red); pdf.setLineWidth(0.65); pdf.line(100, y + 7, 105, y + 7); pdf.line(102.5, y + 4.8, 105, y + 7); pdf.line(102.5, y + 9.2, 105, y + 7);
-  field('Destino', text(quote.destination), 110, y, 82);
-  y += 17;
-  pdf.setDrawColor(...line); pdf.setLineWidth(0.3); pdf.line(left, y, right, y); y += 8;
-  const modalityLines = field('Modalidad', tripLabel(quote.tripType), left, y, 42);
-  const passengersLines = field('Pasajeros', String(quote.passengerCount), 75, y, 34);
-  const unitLines = field('Unidad solicitada', text(quote.requestedUnitType), 122, y, 70);
-  y += Math.max(modalityLines, passengersLines, unitLines) * 4.5 + 8;
+  const columnWidth = width / 2;
+  const detailRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => {
+    const leftLines = pdf.splitTextToSize(leftValue, columnWidth - 8).length;
+    const rightLines = pdf.splitTextToSize(rightValue, columnWidth - 8).length;
+    const rowHeight = Math.max(18, Math.max(leftLines, rightLines) * 4.5 + 9);
+    pdf.setFillColor(243, 246, 248); pdf.rect(left, y, width, rowHeight, 'F');
+    field(leftLabel, leftValue, left + 3, y + 5, columnWidth - 8);
+    field(rightLabel, rightValue, left + columnWidth + 3, y + 5, columnWidth - 8);
+    y += rowHeight + 0.8;
+  };
+  detailRow('Tipo de servicio', text(quote.serviceType), 'Fecha y horario', `${dateTime(quote.startsAt)} a ${quote.endsAt.slice(11, 16)} hs`);
+  detailRow('Origen', text(quote.origin), 'Destino', text(quote.destination));
+  detailRow('Modalidad', tripLabel(quote.tripType), 'Pasajeros', String(quote.passengerCount));
   if (quote.intermediateStops?.trim()) {
     const lines = pdf.splitTextToSize(quote.intermediateStops.trim(), width);
+    const rowHeight = Math.max(18, lines.length * 4.5 + 9);
+    pdf.setFillColor(243, 246, 248); pdf.rect(left, y, width, rowHeight, 'F');
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7); pdf.setTextColor(...muted); pdf.text('PARADAS INTERMEDIAS', left, y);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text(lines, left, y + 5);
-    y += lines.length * 4.5 + 12;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text(lines, left + 3, y + 10);
+    y += rowHeight + 0.8;
   }
 
   y += 6;
@@ -151,7 +154,7 @@ function printQuote(quote: QuoteRecord) {
   const value = (input: string | null | undefined) => escapeHtml(input?.trim() || 'A coordinar');
   const dateTime = (input: string) => `${date(input)} · ${escapeHtml(input.slice(11, 16))} hs`;
   const stops = quote.intermediateStops?.trim()
-    ? `<div class="item stops"><small>Paradas intermedias</small><strong>${value(quote.intermediateStops)}</strong></div>`
+    ? `<div class="detail-row detail-row-full"><div class="detail-cell"><small>Paradas intermedias</small><strong>${value(quote.intermediateStops)}</strong></div></div>`
     : '';
   const conditions = quote.commercialTerms?.trim()
     ? `<section class="section"><h2>Condiciones comerciales</h2><div class="terms">${value(quote.commercialTerms)}</div></section>`
@@ -171,9 +174,8 @@ function printQuote(quote: QuoteRecord) {
     .topline{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c4262d;padding-bottom:20px}.ref{text-align:right}.ref small{display:block;color:#798899;font-size:10px;font-weight:700;letter-spacing:.12em}.ref strong{display:block;margin-top:6px;font:800 24px 'Barlow Condensed',Arial;color:#10283e}
     .title{margin:28px 0 8px;font:800 32px 'Barlow Condensed',Arial;text-transform:uppercase;color:#091a2b}.intro{margin:22px 0 0;color:#1e3347;font-size:12px;line-height:1.6}
     .client-data{display:grid;grid-template-columns:90px 1fr;gap:3px 10px;margin-top:26px}.client-data b{font-size:11px}.client-data span{font-size:12px}
-    .section{margin-top:28px}.section h2{margin:0 0 12px;border-bottom:1px solid #bfc8d0;padding-bottom:9px;color:#152b40;font-size:11px;font-weight:700}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}.item small{display:block;margin-bottom:5px;color:#8290a0;font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.item strong{display:block;color:#1b344b;font-size:11px;line-height:1.55;white-space:pre-wrap}
-    .route{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:12px;margin-top:14px;padding:12px 0;border-bottom:1px solid #dce3e8}.route-arrow{text-align:center;color:#c4262d;font-size:20px}.stops{margin-top:12px}
+    .section{margin-top:28px}.section h2{margin:0 0 12px;border-bottom:1px solid #bfc8d0;padding-bottom:9px;color:#c4262d;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+    .detail-table{background:#f3f6f8}.detail-row{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #fff}.detail-row:last-child{border-bottom:0}.detail-cell{min-width:0;min-height:44px;padding:9px 12px}.detail-row-full{grid-template-columns:1fr}.detail-cell small{display:block;margin-bottom:5px;color:#8290a0;font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.detail-cell strong{display:block;color:#1b344b;font-size:11px;line-height:1.5;white-space:pre-wrap}
     .description-head{display:flex;justify-content:space-between;border-bottom:1px solid #aab5be;padding-bottom:9px;font-size:11px;font-weight:700}.description-row{display:flex;justify-content:space-between;gap:20px;padding:13px 0 18px;border-bottom:1px solid #dce3e8;font-size:11px;line-height:1.6}.description-row p{max-width:480px;margin:0}.description-row strong{white-space:nowrap;font-size:12px}
     .total{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-top:24px;border-top:1.5px solid #c4262d;border-bottom:1px solid #d8e0e6;padding:13px 0 12px}.total span{color:#c4262d;font-size:11px;font-weight:800}.total strong{color:#10283e;font:800 22px 'Barlow Condensed',Arial;text-align:right}
     .terms{color:#40566c;font-size:10px;line-height:1.7;white-space:pre-wrap}.validity{margin:9px 0 0;color:#718093;font-size:9px}.note{margin-top:35px;border-top:1px solid #dce3e8;padding-top:13px;color:#778596;font-size:9px;line-height:1.7}.footer{display:flex;justify-content:space-between;margin-top:26px;color:#8090a0;font-size:8px}.footer b{color:#c4262d}
@@ -185,10 +187,12 @@ function printQuote(quote: QuoteRecord) {
       <div class="client-data"><b>Cliente</b><span>${value(quote.clientName)}</span><b>Fecha</b><span>${date(quote.createdAt)}</span></div>
       <p class="intro">Por medio de la presente acercamos la cotización estimada para el servicio solicitado. El itinerario y las condiciones comerciales se detallan a continuación.</p>
       <section class="section"><h2>Detalle del servicio</h2>
-        <div class="grid"><div class="item"><small>Tipo de servicio</small><strong>${value(quote.serviceType)}</strong></div><div class="item"><small>Fecha y horario</small><strong>${dateTime(quote.startsAt)} a ${escapeHtml(quote.endsAt.slice(11, 16))} hs</strong></div></div>
-        <div class="route"><div class="item"><small>Origen</small><strong>${value(quote.origin)}</strong></div><div class="route-arrow">→</div><div class="item"><small>Destino</small><strong>${value(quote.destination)}</strong></div></div>
-        ${stops}
-        <div class="grid" style="margin-top:14px"><div class="item"><small>Modalidad</small><strong>${escapeHtml(tripLabel(quote.tripType))}</strong></div><div class="item"><small>Pasajeros</small><strong>${quote.passengerCount}</strong></div><div class="item"><small>Unidad solicitada</small><strong>${value(quote.requestedUnitType)}</strong></div></div>
+        <div class="detail-table">
+          <div class="detail-row"><div class="detail-cell"><small>Tipo de servicio</small><strong>${value(quote.serviceType)}</strong></div><div class="detail-cell"><small>Fecha y horario</small><strong>${dateTime(quote.startsAt)} a ${escapeHtml(quote.endsAt.slice(11, 16))} hs</strong></div></div>
+          <div class="detail-row"><div class="detail-cell"><small>Origen</small><strong>${value(quote.origin)}</strong></div><div class="detail-cell"><small>Destino</small><strong>${value(quote.destination)}</strong></div></div>
+          <div class="detail-row"><div class="detail-cell"><small>Modalidad</small><strong>${escapeHtml(tripLabel(quote.tripType))}</strong></div><div class="detail-cell"><small>Pasajeros</small><strong>${quote.passengerCount}</strong></div></div>
+          ${stops}
+        </div>
       </section>
       <section class="section"><div class="description-head"><span>Descripción</span><span>Importe</span></div><div class="description-row"><p>Servicio de ${value(quote.serviceType).toLowerCase()} según recorrido y horarios detallados. Unidad solicitada: ${value(quote.requestedUnitType)}.</p><strong>${escapeHtml(money)}</strong></div>
         <div class="total"><span>TOTAL</span><strong>${escapeHtml(money)}</strong></div>${validity}
