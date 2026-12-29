@@ -10,9 +10,16 @@ export default defineRailway(() => {
     healthcheck: "/api/health",
     healthcheckTimeout: 300,
   });
+  const frontend = service("frontend", {
+    rootDirectory: "frontend",
+    build: { buildCommand: "npm ci && npm run build", buildEnvironment: "V3", builder: "RAILPACK" },
+    start: "npm start",
+    healthcheck: "/health",
+    healthcheckTimeout: 120,
+  });
 
   return project("puente-innovation", {
     variables: { managed: false },
-    resources: [backend],
+    resources: [backend, frontend],
   });
 });
