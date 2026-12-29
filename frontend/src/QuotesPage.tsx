@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Clock3, FileDown, Pencil, Plus, Search, Send, X } from 'lucide-react';
+import { Check, ClipboardList, Clock3, FileDown, Pencil, Plus, Printer, Search, Send, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Client, convertQuote, createQuote, getToken, listClients, listQuotes, QuoteInput, QuoteRecord, QuoteSource, QuoteStatus, TripType, updateQuote } from './auth';
 
@@ -24,6 +24,125 @@ const defaultQuote = (): QuoteInput => {
 const sourceLabel = (source: QuoteSource) => sources.find(item => item.value === source)?.label ?? source;
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
 const tripLabel = (trip: TripType) => trips.find(item => item.value === trip)?.label ?? trip;
+async function saveQuotePdf(quote: QuoteRecord) {
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+  const left = 18;
+  const right = 192;
+  const width = right - left;
+  const navy = [11, 34, 56] as const;
+  const red = [196, 38, 45] as const;
+  const muted = [115, 131, 150] as const;
+  const line = [216, 224, 230] as const;
+  const text = (value: string | null | undefined) => value?.trim() || 'A coordinar';
+  const date = (value: string) => fmt(value, { day: '2-digit', month: 'long', year: 'numeric' });
+  const dateTime = (value: string) => `${date(value)} · ${value.slice(11, 16)} hs`;
+  const amount = quote.quotedAmount == null ? 'A presupuestar' : `${quote.currency} ${quote.quotedAmount.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`;
+
+  pdf.setProperties({ title: `Cotización ${quote.number} · Turismo El Puente`, author: 'Turismo El Puente S. A.' });
+  try {
+    const response = await fetch(`${window.location.origin}/tep-logo.png`);
+    if (response.ok) {
+      const blob = await response.blob();
+      const logo = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('No se pudo leer el logo.'));
+        reader.onerror = () => reject(new Error('No se pudo leer el logo.'));
+        reader.readAsDataURL(blob);
+      });
+      pdf.addImage(logo, 'PNG', left + 2, 12, 16, 8);
+    }
+  } catch { /* El PDF sigue siendo utilizable si no se puede cargar el logo. */ }
+
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.setTextColor(...navy);
+  pdf.text('TURISMO EL PUENTE', left + 25, 17);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...muted);
+  pdf.text('S. A.', left + 25, 23);
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(...muted);
+  pdf.text('COTIZACIÓN', right, 14, { align: 'right' });
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(17); pdf.setTextColor(...navy);
+  pdf.text(quote.number, right, 23, { align: 'right' });
+  pdf.setDrawColor(...red); pdf.setLineWidth(0.8); pdf.line(left, 31, right, 31);
+
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy);
+  pdf.text('Cliente', left, 41); pdf.text('Fecha', left, 47);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy);
+  pdf.text(text(quote.clientName), left + 24, 41); pdf.text(date(quote.createdAt), left + 24, 47);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(...navy);
+  const intro = pdf.splitTextToSize('Por medio de la presente acercamos la cotización estimada para el servicio solicitado. El itinerario y las condiciones comerciales se detallan a continuación.', width);
+  pdf.text(intro, left, 61);
+
+  let y = 61 + intro.length * 4.7 + 9;
+  const sectionTitle = (title: string) => {
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...red);
+    pdf.text(title.toUpperCase(), left, y); y += 5;
+    pdf.setDrawColor(...line); pdf.setLineWidth(0.3); pdf.line(left, y, right, y); y += 8;
+  };
+  const field = (label: string, value: string, x: number, top: number, maxWidth: number) => {
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7); pdf.setTextColor(...muted);
+    pdf.text(label.toUpperCase(), x, top);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy);
+    const lines = pdf.splitTextToSize(value, maxWidth);
+    pdf.text(lines, x, top + 5);
+    return lines.length;
+  };
+  sectionTitle('Detalle del servicio');
+  const serviceLines = field('Tipo de servicio', text(quote.serviceType), left, y, 75);
+  const timeLines = field('Fecha y horario', `${dateTime(quote.startsAt)} a ${quote.endsAt.slice(11, 16)} hs`, 106, y, 86);
+  y += Math.max(serviceLines, timeLines) * 4.5 + 10;
+  field('Origen', text(quote.origin), left, y, 70);
+  pdf.setDrawColor(...red); pdf.setLineWidth(0.65); pdf.line(100, y + 7, 105, y + 7); pdf.line(102.5, y + 4.8, 105, y + 7); pdf.line(102.5, y + 9.2, 105, y + 7);
+  field('Destino', text(quote.destination), 110, y, 82);
+  y += 17;
+  pdf.setDrawColor(...line); pdf.setLineWidth(0.3); pdf.line(left, y, right, y); y += 8;
+  const modalityLines = field('Modalidad', tripLabel(quote.tripType), left, y, 42);
+  const passengersLines = field('Pasajeros', String(quote.passengerCount), 75, y, 34);
+  const unitLines = field('Unidad solicitada', text(quote.requestedUnitType), 122, y, 70);
+  y += Math.max(modalityLines, passengersLines, unitLines) * 4.5 + 8;
+  if (quote.intermediateStops?.trim()) {
+    const lines = pdf.splitTextToSize(quote.intermediateStops.trim(), width);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7); pdf.setTextColor(...muted); pdf.text('PARADAS INTERMEDIAS', left, y);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text(lines, left, y + 5);
+    y += lines.length * 4.5 + 12;
+  }
+
+  y += 6;
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy);
+  pdf.text('Descripción', left, y); pdf.text('Importe', right, y, { align: 'right' });
+  pdf.setDrawColor(170, 181, 190); pdf.setLineWidth(0.3); pdf.line(left, y + 4, right, y + 4);
+  const requestedUnit = quote.requestedUnitType?.trim() || 'A coordinar';
+  const description = `Servicio de ${quote.serviceType.trim() || 'transporte'} según recorrido y horarios detallados. Unidad solicitada: ${requestedUnit}.`;
+  const descriptionLines = pdf.splitTextToSize(description, 120);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text(descriptionLines, left, y + 12);
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.text(amount, right, y + 12, { align: 'right' });
+  y += Math.max(descriptionLines.length * 4.7 + 12, 24);
+  pdf.setDrawColor(...line); pdf.line(left, y, right, y); y += 11;
+  pdf.setDrawColor(...red); pdf.setLineWidth(0.7); pdf.line(left, y, right, y);
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...red); pdf.text('TOTAL', left, y + 8);
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14); pdf.setTextColor(...navy); pdf.text(amount, right, y + 8, { align: 'right' });
+  y += 14; pdf.setDrawColor(...line); pdf.setLineWidth(0.3); pdf.line(left, y, right, y); y += 5;
+  if (quote.validUntil) {
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...muted);
+    pdf.text(`Vigencia de esta propuesta: hasta el ${date(`${quote.validUntil}T12:00:00`)}.`, left, y + 3); y += 8;
+  }
+  if (quote.commercialTerms?.trim()) {
+    y += 7;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text('Condiciones comerciales', left, y); y += 5;
+    pdf.setDrawColor(...line); pdf.line(left, y, right, y); y += 7;
+    const lines = pdf.splitTextToSize(quote.commercialTerms.trim(), width);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy);
+    for (const lineText of lines) {
+      if (y > 273) { pdf.addPage(); y = 22; }
+      pdf.text(lineText, left, y); y += 4.7;
+    }
+  }
+  pdf.setDrawColor(...line); pdf.setLineWidth(0.3); pdf.line(left, 280, right, 280);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(...muted);
+  pdf.text('Turismo El Puente S. A. · Transporte turístico y corporativo', left, 286);
+  pdf.text(quote.number, right, 286, { align: 'right' });
+  pdf.save(`Cotizacion-${quote.number}.pdf`);
+}
+
 function printQuote(quote: QuoteRecord) {
   const documentWindow = window.open('', '_blank', 'popup,width=900,height=1000');
   if (!documentWindow) return;
@@ -50,7 +169,7 @@ function printQuote(quote: QuoteRecord) {
     .sheet{width:min(850px,calc(100% - 32px));min-height:1000px;margin:28px auto;padding:48px 58px;background:#fff;box-shadow:0 10px 38px #13273b1c}
     .brand{display:flex;align-items:center;gap:15px}.brand img{width:78px;height:58px;object-fit:contain}.brand strong{display:block;font-size:16px;letter-spacing:.1em}.brand small{display:block;margin-top:5px;color:#7a8795;font-size:10px;letter-spacing:.34em}
     .topline{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c4262d;padding-bottom:20px}.ref{text-align:right}.ref small{display:block;color:#798899;font-size:10px;font-weight:700;letter-spacing:.12em}.ref strong{display:block;margin-top:6px;font:800 24px 'Barlow Condensed',Arial;color:#10283e}
-    .title{margin:28px 0 8px;font:800 32px 'Barlow Condensed',Arial;text-transform:uppercase;color:#091a2b}.intro{margin:22px 0 0 160px;color:#1e3347;font-size:12px;line-height:1.6}
+    .title{margin:28px 0 8px;font:800 32px 'Barlow Condensed',Arial;text-transform:uppercase;color:#091a2b}.intro{margin:22px 0 0;color:#1e3347;font-size:12px;line-height:1.6}
     .client-data{display:grid;grid-template-columns:90px 1fr;gap:3px 10px;margin-top:26px}.client-data b{font-size:11px}.client-data span{font-size:12px}
     .section{margin-top:28px}.section h2{margin:0 0 12px;border-bottom:1px solid #bfc8d0;padding-bottom:9px;color:#152b40;font-size:11px;font-weight:700}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}.item small{display:block;margin-bottom:5px;color:#8290a0;font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.item strong{display:block;color:#1b344b;font-size:11px;line-height:1.55;white-space:pre-wrap}
@@ -60,7 +179,7 @@ function printQuote(quote: QuoteRecord) {
     .terms{color:#40566c;font-size:10px;line-height:1.7;white-space:pre-wrap}.validity{margin:9px 0 0;color:#718093;font-size:9px}.note{margin-top:35px;border-top:1px solid #dce3e8;padding-top:13px;color:#778596;font-size:9px;line-height:1.7}.footer{display:flex;justify-content:space-between;margin-top:26px;color:#8090a0;font-size:8px}.footer b{color:#c4262d}
     @media print{body{background:#fff}.toolbar{display:none}.sheet{width:auto;min-height:0;margin:0;padding:18mm 16mm;box-shadow:none}@page{size:A4;margin:0}}
     </style></head><body>
-    <div class="toolbar"><button class="secondary" onclick="window.close()">Cerrar</button><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
+    <div class="toolbar"><button class="secondary" onclick="window.close()">Cerrar</button><button onclick="window.print()">Imprimir</button></div>
     <main class="sheet">
       <header class="topline"><div class="brand"><img src="${window.location.origin}/tep-logo.png" alt="TEP"><div><strong>TURISMO EL PUENTE</strong><small>S. A.</small></div></div><div class="ref"><small>COTIZACIÓN</small><strong>${escapeHtml(quote.number)}</strong></div></header>
       <div class="client-data"><b>Cliente</b><span>${value(quote.clientName)}</span><b>Fecha</b><span>${date(quote.createdAt)}</span></div>
@@ -156,7 +275,7 @@ export function QuotesPage({ onOpenServices }: { onOpenServices: () => void }) {
         <td>{fmt(quote.startsAt, { day: '2-digit', month: 'short', year: 'numeric' })}<small>{quote.startsAt.slice(11, 16)} a {quote.endsAt.slice(11, 16)}</small></td>
         <td>{quote.origin}<small>→ {quote.destination}</small></td><td>{quote.quotedAmount == null ? 'A presupuestar' : `${quote.currency} ${quote.quotedAmount.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}</td>
         <td><span className={`quote-status quote-${quote.status.toLowerCase()}`}>{statusLabel(quote.status)}</span>{quote.convertedServiceNumber && <small>Servicio {quote.convertedServiceNumber}</small>}</td>
-        <td><div className="row-actions"><button title="Generar PDF" aria-label={`Generar PDF de ${quote.number}`} onClick={() => printQuote(quote)}><FileDown size={15} /></button><button title="Editar cotización" aria-label={`Editar ${quote.number}`} disabled={Boolean(quote.convertedServiceId)} onClick={() => openEdit(quote)}><Pencil size={15} /></button>{quote.convertedServiceId ? <button title="Abrir Servicios" aria-label={`Abrir ${quote.convertedServiceNumber}`} onClick={onOpenServices}><Send size={15} /></button> : quote.status === 'ACEPTADA' ? <button title="Convertir en servicio" aria-label={`Convertir ${quote.number} en servicio`} disabled={converting === quote.id} onClick={() => convert(quote)}><Check size={15} /></button> : null}</div></td>
+        <td><div className="row-actions"><button title="Imprimir cotización" aria-label={`Imprimir ${quote.number}`} onClick={() => printQuote(quote)}><Printer size={15} /></button><button title="Guardar PDF" aria-label={`Guardar ${quote.number} como PDF`} onClick={() => { void saveQuotePdf(quote).catch(() => window.alert('No se pudo generar el PDF. Revisá la conexión e intentá nuevamente.')); }}><FileDown size={15} /></button><button title="Editar cotización" aria-label={`Editar ${quote.number}`} disabled={Boolean(quote.convertedServiceId)} onClick={() => openEdit(quote)}><Pencil size={15} /></button>{quote.convertedServiceId ? <button title="Abrir Servicios" aria-label={`Abrir ${quote.convertedServiceNumber}`} onClick={onOpenServices}><Send size={15} /></button> : quote.status === 'ACEPTADA' ? <button title="Convertir en servicio" aria-label={`Convertir ${quote.number} en servicio`} disabled={converting === quote.id} onClick={() => convert(quote)}><Check size={15} /></button> : null}</div></td>
       </tr>)}</tbody></table></div>}
     </section>
     <footer className="app-footer"><span>Turismo El Puente S. A.</span><span>Las cotizaciones aceptadas pasan a Servicios pendientes de asignación.</span></footer>
