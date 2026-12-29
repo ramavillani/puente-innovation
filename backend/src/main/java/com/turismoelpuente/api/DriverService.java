@@ -55,8 +55,16 @@ public class DriverService {
     private static Fields fields(DriverRequest request) {
         String dni = request.dni().replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);
         if (dni.isBlank()) throw new IllegalArgumentException("Ingresá un DNI válido");
-        return new Fields(request.fullName().strip(), dni, clean(request.phone()), clean(request.email()), clean(request.licenseNumber()),
+        return new Fields(request.fullName().strip(), dni, normalizePhone(request.phone()), clean(request.email()), clean(request.licenseNumber()),
                 clean(request.licenseCategory()), request.licenseExpiresAt(), clean(request.observations()));
+    }
+    private static String normalizePhone(String value) {
+        String phone = clean(value);
+        if (phone == null) return null;
+        if (!phone.matches("[0-9+().\\s-]+")) throw new IllegalArgumentException("El teléfono solo puede contener números y separadores");
+        String digits = phone.replaceAll("\\D", "");
+        if (!digits.matches("11[0-9]{8}")) throw new IllegalArgumentException("El teléfono debe tener 11 y ocho dígitos más (10 dígitos en total)");
+        return digits;
     }
     private static String clean(String value) { return value == null || value.isBlank() ? null : value.strip(); }
     private static DriverResponse response(DriverEntity driver) {

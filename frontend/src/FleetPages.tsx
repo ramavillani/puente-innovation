@@ -125,7 +125,13 @@ function DriversPage() {
   function openCreate() { setEditing(null); setDraft({ ...emptyDriver }); setError(''); setModal(true); }
   function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '' }); setError(''); setModal(true); }
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError('');
+    event.preventDefault(); setError('');
+    const phone = draft.phone?.trim() ?? '';
+    if (phone && (!/^[0-9+().\s-]+$/.test(phone) || !/^11\d{8}$/.test(phone.replace(/\D/g, '')))) {
+      setError('El teléfono debe tener 11 y ocho dígitos más (10 dígitos en total). Podés escribirlo con espacios o guiones.');
+      return;
+    }
+    setSaving(true);
     try {
       if (editing) await updateDriver(token, editing.id, draft); else await createDriver(token, draft);
       setModal(false); setRefresh(value => value + 1);
@@ -152,7 +158,7 @@ function DriversPage() {
       <form onSubmit={save} className="client-form">
         <label className="form-field full-field">Nombre y apellido<input autoFocus value={draft.fullName} onChange={event => setDraft({ ...draft, fullName: event.target.value })} required maxLength={160} /></label>
         <label className="form-field">DNI<input value={draft.dni} onChange={event => setDraft({ ...draft, dni: event.target.value })} required maxLength={20} /></label>
-        <label className="form-field">Teléfono<input type="tel" value={draft.phone ?? ''} onChange={event => setDraft({ ...draft, phone: event.target.value })} maxLength={40} /></label>
+        <label className="form-field">Teléfono<input type="tel" value={draft.phone ?? ''} onChange={event => setDraft({ ...draft, phone: event.target.value })} maxLength={40} /><small className="field-hint">11 seguido de ocho dígitos; se permiten espacios o guiones.</small></label>
         <label className="form-field">Email<input type="email" value={draft.email ?? ''} onChange={event => setDraft({ ...draft, email: event.target.value })} maxLength={254} /></label>
         <label className="form-field">Número de licencia<input value={draft.licenseNumber ?? ''} onChange={event => setDraft({ ...draft, licenseNumber: event.target.value })} maxLength={40} /></label>
         <label className="form-field">Categoría de licencia<input value={draft.licenseCategory ?? ''} onChange={event => setDraft({ ...draft, licenseCategory: event.target.value })} maxLength={60} /></label>

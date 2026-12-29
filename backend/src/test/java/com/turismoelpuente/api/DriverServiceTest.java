@@ -37,7 +37,19 @@ class DriverServiceTest {
         ArgumentCaptor<DriverEntity> captor = ArgumentCaptor.forClass(DriverEntity.class);
         verify(drivers).save(captor.capture());
         assertEquals("12345678", captor.getValue().getDni());
+        assertEquals("1155551234", captor.getValue().getPhone());
         verify(audit).record("admin@example.com", "CREATED", "DRIVER", 9L);
+    }
+
+    @Test void rejectsPhoneWithoutElevenAndEightFollowingDigits() {
+        var request = new FleetDtos.DriverRequest("Ana Pérez", "12345678", "11 555 1234", null,
+                null, null, null, true, null);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.create(request, "admin@example.com"));
+        assertEquals("El teléfono debe tener 11 y ocho dígitos más (10 dígitos en total)", error.getMessage());
+        verifyNoInteractions(users, audit);
+        verify(drivers, never()).save(any());
     }
 
     @Test void rejectsDuplicateDni() {
