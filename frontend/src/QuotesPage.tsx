@@ -13,6 +13,7 @@ const sources: { value: QuoteSource; label: string }[] = [
 const trips: { value: TripType; label: string }[] = [
   { value: 'IDA', label: 'Ida' }, { value: 'IDA_Y_VUELTA', label: 'Ida y vuelta' }, { value: 'A_DISPOSICION', label: 'A disposición' },
 ];
+const vehicleTypes = ['Bus 46', 'Bus 37', 'Minibus', 'Sprinter', 'Hiace'];
 const statusLabel = (status: QuoteStatus) => statuses.find(item => item.value === status)?.label ?? status;
 const fmt = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-AR', options).format(new Date(value));
 const localDateTimeInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -97,7 +98,7 @@ async function saveQuotePdf(quote: QuoteRecord) {
     field(rightLabel, rightValue, left + columnWidth + 3, y + 5, columnWidth - 8);
     y += rowHeight + 0.8;
   };
-  detailRow('Tipo de servicio', text(quote.serviceType), 'Fecha y horario', `${dateTime(quote.startsAt)} a ${quote.endsAt.slice(11, 16)} hs`);
+  detailRow('Vehículo elegido', text(quote.requestedUnitType), 'Fecha y horario', `${dateTime(quote.startsAt)} a ${quote.endsAt.slice(11, 16)} hs`);
   detailRow('Origen', text(quote.origin), 'Destino', text(quote.destination));
   detailRow('Modalidad', tripLabel(quote.tripType), 'Pasajeros', String(quote.passengerCount));
   if (quote.intermediateStops?.trim()) {
@@ -113,8 +114,7 @@ async function saveQuotePdf(quote: QuoteRecord) {
   pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...navy);
   pdf.text('Descripción', left, y); pdf.text('Importe', right, y, { align: 'right' });
   pdf.setDrawColor(170, 181, 190); pdf.setLineWidth(0.3); pdf.line(left, y + 4, right, y + 4);
-  const requestedUnit = quote.requestedUnitType?.trim() || 'A coordinar';
-  const description = `Servicio de ${quote.serviceType.trim() || 'transporte'} según recorrido y horarios detallados. Unidad solicitada: ${requestedUnit}.`;
+  const description = `Servicio de ${quote.serviceType.trim() || 'transporte'} según recorrido y horarios detallados.`;
   const descriptionLines = pdf.splitTextToSize(description, 120);
   pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(...navy); pdf.text(descriptionLines, left, y + 12);
   pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.text(amount, right, y + 12, { align: 'right' });
@@ -188,13 +188,13 @@ function printQuote(quote: QuoteRecord) {
       <p class="intro">Por medio de la presente acercamos la cotización estimada para el servicio solicitado. El itinerario y las condiciones comerciales se detallan a continuación.</p>
       <section class="section"><h2>Detalle del servicio</h2>
         <div class="detail-table">
-          <div class="detail-row"><div class="detail-cell"><small>Tipo de servicio</small><strong>${value(quote.serviceType)}</strong></div><div class="detail-cell"><small>Fecha y horario</small><strong>${dateTime(quote.startsAt)} a ${escapeHtml(quote.endsAt.slice(11, 16))} hs</strong></div></div>
+          <div class="detail-row"><div class="detail-cell"><small>Vehículo elegido</small><strong>${value(quote.requestedUnitType)}</strong></div><div class="detail-cell"><small>Fecha y horario</small><strong>${dateTime(quote.startsAt)} a ${escapeHtml(quote.endsAt.slice(11, 16))} hs</strong></div></div>
           <div class="detail-row"><div class="detail-cell"><small>Origen</small><strong>${value(quote.origin)}</strong></div><div class="detail-cell"><small>Destino</small><strong>${value(quote.destination)}</strong></div></div>
           <div class="detail-row"><div class="detail-cell"><small>Modalidad</small><strong>${escapeHtml(tripLabel(quote.tripType))}</strong></div><div class="detail-cell"><small>Pasajeros</small><strong>${quote.passengerCount}</strong></div></div>
           ${stops}
         </div>
       </section>
-      <section class="section"><div class="description-head"><span>Descripción</span><span>Importe</span></div><div class="description-row"><p>Servicio de ${value(quote.serviceType).toLowerCase()} según recorrido y horarios detallados. Unidad solicitada: ${value(quote.requestedUnitType)}.</p><strong>${escapeHtml(money)}</strong></div>
+      <section class="section"><div class="description-head"><span>Descripción</span><span>Importe</span></div><div class="description-row"><p>Servicio de ${value(quote.serviceType).toLowerCase()} según recorrido y horarios detallados.</p><strong>${escapeHtml(money)}</strong></div>
         <div class="total"><span>TOTAL</span><strong>${escapeHtml(money)}</strong></div>${validity}
       </section>
       ${conditions}
@@ -297,7 +297,7 @@ export function QuotesPage({ onOpenServices }: { onOpenServices: () => void }) {
         <label className="form-field">Destino<input value={draft.destination} onChange={event => setDraft({ ...draft, destination: event.target.value })} required maxLength={240} /></label>
         <label className="form-field">Pasajeros<input type="number" min={1} value={draft.passengerCount} onChange={event => setDraft({ ...draft, passengerCount: Number(event.target.value) })} required /></label>
         <label className="form-field">Equipajes<input type="number" min={0} value={draft.luggageCount} onChange={event => setDraft({ ...draft, luggageCount: Number(event.target.value) })} required /></label>
-        <label className="form-field">Unidad solicitada<input value={draft.requestedUnitType ?? ''} onChange={event => setDraft({ ...draft, requestedUnitType: event.target.value })} maxLength={60} placeholder="Opcional" /></label>
+        <label className="form-field">Vehículo elegido<select value={draft.requestedUnitType ?? ''} onChange={event => setDraft({ ...draft, requestedUnitType: event.target.value || null })}><option value="">A coordinar / sin preferencia</option>{draft.requestedUnitType && !vehicleTypes.includes(draft.requestedUnitType) && <option value={draft.requestedUnitType}>{draft.requestedUnitType} · existente</option>}{vehicleTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
         <label className="form-field">Vigencia hasta<input type="date" value={draft.validUntil ?? ''} onChange={event => setDraft({ ...draft, validUntil: event.target.value || null })} /></label>
         <label className="form-field">Importe presupuestado<input type="number" min={0} step="0.01" value={draft.quotedAmount ?? ''} onChange={event => setDraft({ ...draft, quotedAmount: event.target.value ? Number(event.target.value) : null })} /></label>
         <label className="form-field">Moneda<select value={draft.currency} onChange={event => setDraft({ ...draft, currency: event.target.value })}><option value="ARS">ARS · Pesos</option><option value="USD">USD · Dólares</option></select></label>

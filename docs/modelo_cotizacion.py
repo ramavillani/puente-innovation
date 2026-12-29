@@ -92,8 +92,8 @@ def main():
     intro_bottom = draw_paragraph(
         pdf,
         "Por medio de la presente acercamos nuestra propuesta para el servicio de transporte solicitado. "
-        "El itinerario, la unidad y las condiciones se detallan a continuación.",
-        LEFT + label_w, intro_top, WIDTH - label_w, 10, INK, "DejaVu", 14,
+        "El itinerario y las condiciones se detallan a continuación.",
+        LEFT, intro_top, WIDTH, 10, INK, "DejaVu", 14,
     )
 
     # Datos principales del servicio en una banda clara.
@@ -106,8 +106,8 @@ def main():
     pdf.line(LEFT, section_top - 8, RIGHT, section_top - 8)
 
     details = [
-        [paragraph("<b>TIPO DE SERVICIO</b>", 7, MUTED, "DejaVu-Bold"), paragraph("<b>FECHA Y HORARIO</b>", 7, MUTED, "DejaVu-Bold")],
-        [paragraph("Traslado turístico / corporativo", 9, INK), paragraph("[Fecha] · [hora de salida] a [hora de regreso]", 9, INK)],
+        [paragraph("<b>VEHÍCULO ELEGIDO</b>", 7, MUTED, "DejaVu-Bold"), paragraph("<b>FECHA Y HORARIO</b>", 7, MUTED, "DejaVu-Bold")],
+        [paragraph("[Seleccionar vehículo en la cotización]", 9, INK), paragraph("[Fecha] · [hora de salida] a [hora de regreso]", 9, INK)],
         [paragraph("<b>ORIGEN</b>", 7, MUTED, "DejaVu-Bold"), paragraph("<b>DESTINO</b>", 7, MUTED, "DejaVu-Bold")],
         [paragraph("[Dirección o localidad de origen]", 9, INK), paragraph("[Dirección o localidad de destino]", 9, INK)],
         [paragraph("<b>MODALIDAD</b>", 7, MUTED, "DejaVu-Bold"), paragraph("<b>PASAJEROS</b>", 7, MUTED, "DejaVu-Bold")],
@@ -137,8 +137,8 @@ def main():
     row_top = table_top - 31
     row_bottom = draw_paragraph(
         pdf,
-        "Servicio de transporte con unidad acorde a la cantidad de pasajeros.<br/>"
-        "Recorrido y horarios según el detalle anterior. Unidad solicitada: [tipo de unidad].",
+        "Servicio de [tipo de servicio] según recorrido y horarios detallados.<br/>"
+        "La unidad seleccionada se indica en el detalle del servicio.",
         LEFT, row_top, WIDTH - 135, 9.2, INK, "DejaVu", 13,
     )
     pdf.setFont("DejaVu-Bold", 11)
