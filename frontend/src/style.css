@@ -351,6 +351,33 @@ button { -webkit-tap-highlight-color: transparent; }
 .conversion-report > div:last-child { display: grid; gap: 8px; margin-top: 12px; color: #708293; font-size: 9px; }
 .conversion-report > div:last-child span { display: flex; justify-content: space-between; gap: 10px; }
 .conversion-report b { color: #344b60; }
+.economic-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(240px, .8fr); align-items: start; gap: 12px; }
+.economic-main, .economic-side { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.economic-breakdown-card > header h2 { margin-bottom: 12px; }
+.economic-breakdown-controls { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 13px; }
+.economic-view-tabs { display: inline-flex; gap: 3px; border: 1px solid #e1e6ea; border-radius: 6px; padding: 3px; background: #f5f7f8; }
+.economic-view-tabs button { min-height: 27px; border: 0; border-radius: 4px; padding: 0 12px; color: #738393; background: transparent; font-size: 8px; font-weight: 800; cursor: pointer; }
+.economic-view-tabs button.active { color: #fff; background: var(--navy); }
+.economic-breakdown-controls select { min-height: 30px; border: 1px solid #e1e6ea; border-radius: 5px; padding: 0 8px; color: #43596d; background: #fff; font-size: 8px; }
+.economic-breakdown-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 8px; }
+.economic-breakdown-summary span { color: #84919d; font-size: 8px; }
+.economic-breakdown-summary strong { color: var(--navy); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 24px; }
+.economic-breakdown-note { margin: 10px 0 0; color: #8995a0; font-size: 8px; }
+.economic-invoice-status { display: grid; gap: 7px; border-left: 3px solid #c72b32; }
+.economic-invoice-status strong { color: #344b60; font-size: 11px; }
+.economic-invoice-status p { margin: 0; color: #82909c; font-size: 8px; line-height: 1.55; }
+.economic-quote-compare { display: grid; gap: 11px; padding-top: 14px; }
+.economic-quote-track { height: 11px; overflow: hidden; border-radius: 99px; background: #f2dfe0; }
+.economic-quote-track i { display: block; height: 100%; border-radius: inherit; background: #2d8056; }
+.economic-quote-legend { display: grid; gap: 8px; }
+.economic-quote-legend span { display: flex; align-items: center; gap: 6px; color: #738393; font-size: 8px; }
+.economic-quote-legend span b { margin-left: auto; color: #344b60; font-size: 9px; }
+.economic-quote-legend i { width: 7px; height: 7px; border-radius: 50%; background: #2d8056; }
+.economic-quote-legend i.rejected { background: #c72b32; }
+.economic-quote-compare > small { color: #8995a0; font-size: 7px; }
+.economic-empty { padding: 17px 3px; color: #84919d; font-size: 8px; }
+.economic-future h2 { margin: 6px 0 8px; color: #40576b; font-family: 'Barlow Condensed', sans-serif; font-size: 19px; }
+.economic-future ul { display: grid; gap: 6px; margin: 0; padding-left: 14px; color: #7f8d99; font-size: 8px; }
 .report-no-money { display: flex; align-items: flex-start; gap: 12px; border-style: dashed; color: #83919e; }
 .report-no-money > svg { flex: none; color: #83919e; }
 .report-no-money h2 { margin: 4px 0; color: #3a5267; font-family: 'Barlow Condensed', sans-serif; font-size: 21px; }
@@ -643,6 +670,7 @@ button { -webkit-tap-highlight-color: transparent; }
   .dashboard-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dashboard-lower-grid { grid-template-columns: 1fr; }
   .dashboard-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .economic-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .app-header { padding-right: 14px; padding-left: 14px; }
@@ -663,6 +691,10 @@ button { -webkit-tap-highlight-color: transparent; }
   .dashboard-date-nav { width: 100%; justify-content: space-between; }
   .dashboard-date-nav label { flex: 1; }
   .dashboard-quick-grid { grid-template-columns: 1fr; }
+  .economic-breakdown-controls { align-items: flex-start; flex-direction: column; }
+  .economic-view-tabs { width: 100%; }
+  .economic-view-tabs button { flex: 1; padding: 0 7px; }
+  .economic-breakdown-controls select { width: 100%; }
   .breadcrumb { margin-bottom: 21px; }
   .welcome-row { align-items: flex-start; flex-direction: column; gap: 13px; }
   .welcome-row h1 { font-size: 43px; }
