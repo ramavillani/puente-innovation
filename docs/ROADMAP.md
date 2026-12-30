@@ -19,3 +19,15 @@ Agregar una vista **Mapa en vivo** dentro de Operativa para ubicar los vehículo
 ## Si el proveedor actual no permite integración
 
 Evaluar dispositivos o una plataforma de flota que exponga ubicaciones por API. El seguimiento desde celulares de conductores queda como alternativa, con las limitaciones de batería, cobertura y permisos de ubicación.
+
+# To-do futuro: ingresos y rentabilidad
+
+**Estado:** previsto para una etapa posterior. La primera versión de Reportes no presenta cotizaciones como dinero cobrado.
+
+## Para habilitar reportes financieros
+
+1. Registrar facturas emitidas y su relación con cotizaciones y servicios.
+2. Registrar pagos, fechas, medios de pago, saldos y notas de crédito.
+3. Incorporar gastos operativos y costos por unidad o servicio, si se necesita medir rentabilidad.
+4. Mostrar ingresos facturados, cobrados y pendientes por período, cliente y servicio.
+5. Acordar moneda, impuestos y criterios de contabilización con la empresa.

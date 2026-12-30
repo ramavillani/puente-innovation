@@ -3,9 +3,10 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, getCurrentUser, getToken, listClients, listUsers, Role, saveToken, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User } from './auth';
 import { FleetPage } from './FleetPages';
 import { QuotesPage } from './QuotesPage';
+import { ReportsPage } from './ReportsPage';
 import { ServicesPage } from './ServicesPage';
 
-type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'configuracion' | 'usuarios';
+type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'reportes' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
   { icon: LayoutDashboard, name: 'Inicio', page: 'inicio', enabled: true },
   { icon: Users, name: 'Clientes', page: 'clientes', enabled: true },
@@ -13,7 +14,7 @@ const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: b
   { icon: CalendarDays, name: 'Servicios', page: 'servicios', enabled: true },
   { icon: BusFront, name: 'Flota', page: 'flota', enabled: true },
   { icon: MapPinned, name: 'Operativa', enabled: false },
-  { icon: WalletCards, name: 'Reportes', enabled: false },
+  { icon: WalletCards, name: 'Reportes', page: 'reportes', enabled: true },
 ];
 
 function Brand() {
@@ -45,7 +46,7 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
       {nav.map(({ icon: Icon, name, page: target, enabled }) => {
-        const available = enabled && (target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' || canManageClients);
+        const available = enabled && (target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' && target !== 'reportes' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
           key={name}
@@ -322,6 +323,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
       : page === 'flota' ? <FleetPage />
         : page === 'servicios' ? <ServicesPage />
           : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => setPage('servicios')} />
+          : page === 'reportes' ? <ReportsPage />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} />;
