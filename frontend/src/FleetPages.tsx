@@ -1,6 +1,6 @@
-import { Check, LayoutGrid, List, Pencil, Plus, Power, Search, UserRound, Users, X } from 'lucide-react';
+import { Check, History, LayoutGrid, List, Pencil, Plus, Power, Search, UserRound, Users, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listVehicles, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
+import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listServiceHistory, listVehicles, ServiceRecord, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
 
 const vehicleStatuses: { value: VehicleStatus; label: string }[] = [
   { value: 'DISPONIBLE', label: 'Disponible' }, { value: 'ASIGNADO', label: 'Asignado' }, { value: 'EN_SERVICIO', label: 'En servicio' },
@@ -9,6 +9,7 @@ const vehicleStatuses: { value: VehicleStatus; label: string }[] = [
 const statusLabel = (status: VehicleStatus) => vehicleStatuses.find(item => item.value === status)?.label ?? status;
 const today = () => new Date().toISOString().slice(0, 10);
 const expired = (date: string | null) => Boolean(date && date < today());
+type HistorySubject = { vehicleId?: number; driverId?: number; title: string; detail: string };
 const fleetModels = [
   { type: 'Bus 46', seats: 46, passengers: 45, luggage: 45, subtitle: 'Gran capacidad', photos: ['/fleet/bus-46-1.webp', '/fleet/bus-46-2.webp', '/fleet/bus-46-3.webp'] },
   { type: 'Bus 37', seats: 37, passengers: 36, luggage: 24, subtitle: 'Servicio de turismo', photos: ['/fleet/bus-37-1.webp', '/fleet/bus-37-2.webp', '/fleet/bus-37-3.webp'] },
@@ -65,6 +66,7 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
   const [draft, setDraft] = useState<VehicleInput>(emptyVehicle);
   const [saving, setSaving] = useState(false);
   const [selectedType, setSelectedType] = useState('');
+  const [historySubject, setHistorySubject] = useState<HistorySubject | null>(null);
   const selectedVehicles = selectedType === '__ALL__' ? vehicles : vehicles.filter(vehicle => normalizedType(vehicle.unitType) === normalizedType(selectedType));
   const unitsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -120,11 +122,12 @@ function VehiclesPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTab
           <td>{vehicle.unitType}</td><td>{vehicle.passengerCapacity} pasajeros · equipaje hasta {vehicle.luggageCapacity} pax.</td>
           <td><span className={`client-status ${vehicle.status === 'DISPONIBLE' ? 'active-status' : 'inactive-status'}`}><i />{statusLabel(vehicle.status)}</span></td>
           <td>{vehicle.documentationExpiresAt ? <span className={expired(vehicle.documentationExpiresAt) ? 'expiry-alert' : ''}>{expired(vehicle.documentationExpiresAt) ? 'Vencida · ' : 'Vence · '}{vehicle.documentationExpiresAt}</span> : 'Sin fecha cargada'}</td>
-          <td>{vehicle.updatedBy || '—'}</td><td><div className="row-actions"><button title="Editar vehículo" aria-label={`Editar ${vehicle.registration}`} onClick={() => openEdit(vehicle)}><Pencil size={15} /></button><button title={vehicle.status === 'MANTENIMIENTO' ? 'Marcar disponible' : vehicle.status === 'DISPONIBLE' ? 'Enviar a mantenimiento' : 'El estado se cambia desde Editar'} aria-label={`Cambiar estado de ${vehicle.registration}`} disabled={vehicle.status !== 'DISPONIBLE' && vehicle.status !== 'MANTENIMIENTO'} onClick={() => cycleStatus(vehicle)}><Power size={15} /></button></div></td>
+          <td>{vehicle.updatedBy || '—'}</td><td><div className="row-actions"><button title={`Historial de ${vehicle.registration}`} aria-label={`Ver historial de ${vehicle.registration}`} onClick={() => setHistorySubject({ vehicleId: vehicle.id, title: vehicle.registration, detail: vehicle.unitType })}><History size={15} /></button><button title="Editar vehículo" aria-label={`Editar ${vehicle.registration}`} onClick={() => openEdit(vehicle)}><Pencil size={15} /></button><button title={vehicle.status === 'MANTENIMIENTO' ? 'Marcar disponible' : vehicle.status === 'DISPONIBLE' ? 'Enviar a mantenimiento' : 'El estado se cambia desde Editar'} aria-label={`Cambiar estado de ${vehicle.registration}`} disabled={vehicle.status !== 'DISPONIBLE' && vehicle.status !== 'MANTENIMIENTO'} onClick={() => cycleStatus(vehicle)}><Power size={15} /></button></div></td>
         </tr>)}</tbody>
       </table></div>}</div>}
       </>}
     </section>
+    {historySubject && <ServiceHistoryModal token={token} subject={historySubject} onClose={() => setHistorySubject(null)} />}
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal fleet-modal" role="dialog" aria-modal="true" aria-labelledby="vehicle-form-title">
       <header className="modal-header"><div><div className="eyebrow">DATOS DE LA UNIDAD</div><h2 id="vehicle-form-title">{editing ? 'Editar vehículo' : 'Nuevo vehículo'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
@@ -182,6 +185,7 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
   const [draft, setDraft] = useState<DriverInput>(emptyDriver);
   const [saving, setSaving] = useState(false);
   const [view, setView] = useState<'cards' | 'list'>('cards');
+  const [historySubject, setHistorySubject] = useState<HistorySubject | null>(null);
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -222,14 +226,15 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
       {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : view === 'cards' ? <div className="driver-card-grid">{drivers.map(driver => <article key={driver.id} className={`driver-card ${driver.active ? '' : 'inactive-row'}`}>
         <div className="driver-card-photo">{driver.photoData ? <img src={driver.photoData} alt={`Foto de ${driver.fullName}`} loading="lazy" /> : <div className="driver-photo-placeholder"><UserRound size={34} /><span>{driver.fullName.split(/\s+/).slice(0, 2).map(name => name[0]).join('').toUpperCase()}</span></div>}<span className={driver.active ? 'driver-state active' : 'driver-state inactive'}>{driver.active ? 'Activo' : 'Inactivo'}</span></div>
-        <div className="driver-card-content"><h2>{driver.fullName}</h2><p className="driver-card-dni">DNI {driver.dni}</p><div className="driver-card-actions"><button type="button" onClick={() => openEdit(driver)}><Pencil size={14} /> Editar</button><button type="button" onClick={() => toggleActive(driver)}><Power size={14} /> {driver.active ? 'Desactivar' : 'Activar'}</button></div></div>
+        <div className="driver-card-content"><h2>{driver.fullName}</h2><p className="driver-card-dni">DNI {driver.dni}</p><div className="driver-card-actions"><button type="button" onClick={() => setHistorySubject({ driverId: driver.id, title: driver.fullName, detail: `DNI ${driver.dni}` })}><History size={14} /> Historial</button><button type="button" onClick={() => openEdit(driver)}><Pencil size={14} /> Editar</button><button type="button" onClick={() => toggleActive(driver)}><Power size={14} /> {driver.active ? 'Desactivar' : 'Activar'}</button></div></div>
       </article>)}</div> : <div className="table-scroll"><table className="clients-table fleet-table"><thead><tr><th>CONDUCTOR</th><th>DNI</th><th>LICENCIA</th><th>VENCIMIENTO</th><th>CONTACTO</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead><tbody>{drivers.map(driver => <tr key={driver.id} className={driver.active ? '' : 'inactive-row'}>
         <td><strong>{driver.fullName}</strong><small>{driver.observations || `Actualizado por ${driver.updatedBy ?? '—'}`}</small></td><td>{driver.dni}</td><td>{[driver.licenseNumber, driver.licenseCategory].filter(Boolean).join(' · ') || '—'}</td>
         <td>{driver.licenseExpiresAt ? <span className={expired(driver.licenseExpiresAt) ? 'expiry-alert' : ''}>{expired(driver.licenseExpiresAt) ? 'Vencida · ' : ''}{driver.licenseExpiresAt}</span> : 'Sin fecha cargada'}</td>
         <td>{driver.phone || driver.email || '—'}</td><td><span className={driver.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{driver.active ? 'Activo' : 'Inactivo'}</span></td>
-        <td><div className="row-actions"><button title="Editar conductor" aria-label={`Editar ${driver.fullName}`} onClick={() => openEdit(driver)}><Pencil size={15} /></button><button title={driver.active ? 'Desactivar conductor' : 'Activar conductor'} aria-label={`${driver.active ? 'Desactivar' : 'Activar'} ${driver.fullName}`} onClick={() => toggleActive(driver)}><Power size={15} /></button></div></td>
+        <td><div className="row-actions"><button title={`Historial de ${driver.fullName}`} aria-label={`Ver historial de ${driver.fullName}`} onClick={() => setHistorySubject({ driverId: driver.id, title: driver.fullName, detail: `DNI ${driver.dni}` })}><History size={15} /></button><button title="Editar conductor" aria-label={`Editar ${driver.fullName}`} onClick={() => openEdit(driver)}><Pencil size={15} /></button><button title={driver.active ? 'Desactivar conductor' : 'Activar conductor'} aria-label={`${driver.active ? 'Desactivar' : 'Activar'} ${driver.fullName}`} onClick={() => toggleActive(driver)}><Power size={15} /></button></div></td>
       </tr>)}</tbody></table></div>}
     </section>
+    {historySubject && <ServiceHistoryModal token={token} subject={historySubject} onClose={() => setHistorySubject(null)} />}
     {modal && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setModal(false); }}><section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="driver-form-title">
       <header className="modal-header"><div><div className="eyebrow">DATOS DEL CONDUCTOR</div><h2 id="driver-form-title">{editing ? 'Editar conductor' : 'Nuevo conductor'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
@@ -248,4 +253,35 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
       </form>
     </section></div>}
   </>;
+}
+
+function ServiceHistoryModal({ token, subject, onClose }: { token: string; subject: HistorySubject; onClose: () => void }) {
+  const [services, setServices] = useState<ServiceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    listServiceHistory(token, { vehicleId: subject.vehicleId, driverId: subject.driverId })
+      .then(rows => { if (!cancelled) setServices(rows); })
+      .catch(failure => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'No se pudo cargar el historial.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [subject.driverId, subject.vehicleId, token]);
+  const statusName: Record<ServiceRecord['status'], string> = {
+    PENDIENTE_ASIGNACION: 'Pendiente de asignación', PROGRAMADO: 'Programado', CONFIRMADO: 'Confirmado',
+    EN_CURSO: 'En curso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado',
+  };
+  const dateLabel = (date: string) => new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date));
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="client-modal service-history-modal" role="dialog" aria-modal="true" aria-labelledby="service-history-title">
+      <header className="modal-header"><div><div className="eyebrow">HISTORIAL OPERATIVO</div><h2 id="service-history-title">{subject.title}</h2><p className="service-history-subtitle">{subject.detail}</p></div><button className="modal-close" type="button" onClick={onClose} aria-label="Cerrar historial"><X size={18} /></button></header>
+      {loading ? <div className="table-empty">Cargando historial…</div> : error ? <div className="inline-error" role="alert">{error}</div> : services.length === 0 ? <div className="table-empty"><History size={24} /><strong>Sin servicios registrados</strong><span>Cuando se asigne a un servicio, va a aparecer acá.</span></div> : <div className="service-history-list">{services.map(service => <article key={service.id} className="service-history-item">
+        <div className="service-history-top"><strong>{service.number}</strong><span className="service-history-status">{statusName[service.status]}</span></div>
+        <small>{dateLabel(service.startsAt)} · {service.clientName}</small>
+        <p>{service.origin} <span>→</span> {service.destination}</p>
+        <div className="service-history-detail">{service.serviceType} · {service.passengerCount} pasajeros{service.assignedVehicleRegistration ? ` · ${service.assignedVehicleRegistration}` : ''}{service.assignedDriverName ? ` · ${service.assignedDriverName}` : ''}</div>
+      </article>)}</div>}
+      <div className="form-actions service-history-footer"><button type="button" className="cancel-button" onClick={onClose}>Cerrar</button></div>
+    </section>
+  </div>;
 }

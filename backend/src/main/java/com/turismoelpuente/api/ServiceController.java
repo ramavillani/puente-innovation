@@ -22,6 +22,10 @@ public class ServiceController {
                                                    @RequestParam(required = false) ServiceStatus status) {
         return services.list(from, to, search, status);
     }
+    @GetMapping("/history") public List<ServiceResponse> history(@RequestParam(required = false) Long vehicleId,
+                                                                    @RequestParam(required = false) Long driverId) {
+        return services.history(vehicleId, driverId);
+    }
     @PostMapping public ResponseEntity<ServiceResponse> create(@Valid @RequestBody ServiceRequest request, Authentication authentication) {
         ServiceResponse created = services.create(request, authentication.getName());
         return ResponseEntity.created(URI.create("/api/services/" + created.id())).body(created);

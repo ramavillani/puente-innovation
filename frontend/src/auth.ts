@@ -87,6 +87,12 @@ export const listServices = (token: string, from: string, to: string, search = '
   if (status) params.set('status', status);
   return request<ServiceRecord[]>(`/services?${params.toString()}`, {}, token);
 };
+export const listServiceHistory = (token: string, subject: { vehicleId?: number; driverId?: number }) => {
+  const params = new URLSearchParams();
+  if (subject.vehicleId != null) params.set('vehicleId', String(subject.vehicleId));
+  if (subject.driverId != null) params.set('driverId', String(subject.driverId));
+  return request<ServiceRecord[]>(`/services/history?${params.toString()}`, {}, token);
+};
 export const createService = (token: string, data: ServiceInput) => request<ServiceRecord>('/services', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateService = (token: string, id: number, data: ServiceInput) => request<ServiceRecord>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const setServiceStatus = (token: string, id: number, status: ServiceStatus) => request<ServiceRecord>(`/services/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);

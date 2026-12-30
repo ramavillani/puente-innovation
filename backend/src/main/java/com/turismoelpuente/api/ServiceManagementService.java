@@ -46,6 +46,14 @@ public class ServiceManagementService {
         return services.search(from.atStartOfDay(), to.plusDays(1).atStartOfDay(), term, status)
                 .stream().map(ServiceManagementService::response).toList();
     }
+    @Transactional(readOnly = true)
+    public List<ServiceResponse> history(Long vehicleId, Long driverId) {
+        if ((vehicleId == null) == (driverId == null)) throw new IllegalArgumentException("Indicá un vehículo o un conductor para consultar su historial");
+        if (vehicleId != null && !vehicles.existsById(vehicleId)) throw new EntityNotFoundException("Vehículo no encontrado");
+        if (driverId != null && !drivers.existsById(driverId)) throw new EntityNotFoundException("Conductor no encontrado");
+        return (vehicleId != null ? services.historyForVehicle(vehicleId) : services.historyForDriver(driverId))
+                .stream().map(ServiceManagementService::response).toList();
+    }
     public ServiceResponse create(ServiceRequest request, String actorEmail) {
         validateTimes(request.startsAt(), request.endsAt());
         ClientEntity client = clients.findById(request.clientId()).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
