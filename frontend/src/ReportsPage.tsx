@@ -1,5 +1,5 @@
 import { BarChart3, BusFront, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, TrendingUp, Users, WalletCards, Wrench } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Client, Driver, getToken, listClients, listDrivers, listQuotes, listServices, listVehicles, QuoteRecord, ServiceRecord, Vehicle } from './auth';
 
 type PeriodMode = 'mes' | 'semana' | 'rango';
@@ -30,6 +30,15 @@ function rangeName(mode: PeriodMode, from: string, to: string, reference: Date) 
 function previousRange(from: string, to: string): [string, string] {
   const days = Math.max(1, Math.round((fromKey(to).getTime() - fromKey(from).getTime()) / 86_400_000) + 1);
   const end = addDays(fromKey(from), -1); return [dateKey(addDays(end, -days + 1)), dateKey(end)];
+}
+function aggregateAmounts(rows: ServiceRecord[], groupBy: (row: ServiceRecord) => { key: string; label: string }) {
+  const totals = new Map<string, { key: string; label: string; currency: string; value: number }>();
+  for (const row of rows) {
+    const group = groupBy(row); const key = `${group.key}\u0000${row.currency}`;
+    const current = totals.get(key) ?? { ...group, currency: row.currency, value: 0 };
+    current.value += row.quotedAmount ?? 0; totals.set(key, current);
+  }
+  return [...totals.values()].sort((a, b) => a.key.localeCompare(b.key, 'es', { numeric: true }) || a.currency.localeCompare(b.currency));
 }
 function filteredServiceRows(rows: ServiceRecord[], filters: { client: string; vehicle: string; driver: string; status: string }) {
   return rows.filter(row => (!filters.client || String(row.clientId) === filters.client)
@@ -119,6 +128,17 @@ export function ReportsPage() {
     totals[service.currency] = (totals[service.currency] ?? 0) + (service.quotedAmount ?? 0);
     return totals;
   }, {} as Record<string, number>);
+  const amountByMonth = aggregateAmounts(pricedServices, service => {
+    const key = service.startsAt.slice(0, 7);
+    return { key, label: formatDate(fromKey(`${key}-01`), { month: 'short', year: 'numeric' }) };
+  });
+  const amountByClient = aggregateAmounts(pricedServices, service => ({ key: service.clientName, label: service.clientName }));
+  const amountByVehicleType = aggregateAmounts(pricedServices, service => {
+    const label = (service.assignedVehicleId ? vehicleById.get(String(service.assignedVehicleId))?.unitType : null) || service.requestedUnitType || 'A coordinar';
+    return { key: label, label };
+  });
+  const quotesRejected = quotesInRange.filter(quote => quote.status === 'RECHAZADA').length;
+  const decidedAcceptedOrRejected = quoteAccepted + quotesRejected;
   const statusCounts = [
     { label: 'Finalizados', count: filteredServices.filter(item => item.status === 'FINALIZADO').length, color: '#287b50' },
     { label: 'En curso', count: filteredServices.filter(item => item.status === 'EN_CURSO').length, color: '#2e75a8' },
@@ -202,13 +222,22 @@ export function ReportsPage() {
         {category === 'operativos' && <ReportSection title="Reportes operativos" description="Volumen, estado, pasajeros y horarios registrados."><div className="report-metric-grid"><Metric icon={CalendarDays} label="Servicios totales" value={filteredServices.length} detail={`${serviceDelta > 0 ? '+' : ''}${serviceDelta} vs. período anterior`} /><Metric icon={CheckCircle2} label="Finalizados" value={finalServices.length} detail={`${passengers} pasajeros transportados`} /><Metric icon={ClipboardList} label="Cancelados" value={canceledServices.length} detail="Sin mezclar con finalizados" /><Metric icon={Clock3} label="Duración prevista media" value={averageDuration ? fmtHours(averageDuration) : '—'} detail="Calculada con inicio y fin programados" /></div><div className="reports-chart-grid"><section className="report-card"><header><div><span className="eyebrow">TENDENCIA</span><h2>Servicios por semana</h2></div></header><TrendLine rows={buildTrend(filteredServices, from, to)} /></section><section className="report-card"><header><div><span className="eyebrow">HORARIOS REALES</span><h2>Demoras</h2></div></header>{showEmpty('Todavía no se pueden calcular demoras', 'El sistema registra horarios programados, pero todavía no guarda la hora real de salida y finalización de cada viaje.', Clock3)}</section></div><section className="report-card"><header><div><span className="eyebrow">DETALLE</span><h2>Servicios</h2></div></header><DataTable rows={filteredServices} columns={serviceColumns} empty="No hay servicios para estos filtros." /></section></ReportSection>}
         {category === 'flota' && <ReportSection title="Reportes de flota" description="Viajes asignados por tipo y por unidad registrada."><div className="report-metric-grid"><Metric icon={BusFront} label="Unidades con viajes" value={fleetRows.filter(row => row.trips > 0).length} detail={`de ${vehicles.length} vehículos registrados`} /><Metric icon={BarChart3} label="Viajes con unidad asignada" value={fleetRows.reduce((sum, row) => sum + row.trips, 0)} detail="En el período seleccionado" /></div><section className="report-card"><header><div><span className="eyebrow">RITMO DE TRABAJO</span><h2>Viajes por tipo de vehículo</h2></div><span className="report-unit">{mode === 'mes' ? 'Mes' : mode === 'semana' ? 'Semana' : 'Rango'} · {titleRange}</span></header><HorizontalBars rows={vehicleTypeRows.map(row => ({ label: row.type, value: row.count }))} noun="viajes" /></section><section className="report-card"><header><div><span className="eyebrow">UNIDADES</span><h2>Viajes por vehículo</h2></div></header><DataTable rows={fleetRows} columns={fleetColumns} empty="No hay vehículos registrados para mostrar." /></section><p className="report-footnote">Estos datos muestran servicios asignados. No se informa un porcentaje de utilización de horas porque todavía no hay disponibilidad operativa ni horarios reales registrados.</p></ReportSection>}
         {category === 'comercial' && <ReportSection title="Reportes comerciales y de clientes" description="Actividad de cotizaciones, conversión y servicios por cliente."><div className="report-metric-grid"><Metric icon={ClipboardList} label="Cotizaciones" value={quotesInRange.length} detail={`${quoteOpen} todavía abiertas`} /><Metric icon={CheckCircle2} label="Aceptadas" value={quoteAccepted} detail={quoteDecided ? `${percent(quoteAccepted, quoteDecided)}% de las definidas` : 'Sin definiciones registradas'} /><Metric icon={TrendingUp} label="No aceptadas" value={quoteNotAccepted} detail="Rechazadas o vencidas" /></div><section className="report-card"><header><div><span className="eyebrow">CONVERSIÓN</span><h2>Resultado de cotizaciones</h2></div><span className="report-unit">El porcentaje excluye cotizaciones abiertas</span></header>{quoteDecided ? <div className="conversion-report"><div className="conversion-bar"><i style={{ width: `${conversion}%` }} /></div><div><span>Aceptadas <b>{quoteAccepted} ({conversion}%)</b></span><span>Rechazadas o vencidas <b>{quoteNotAccepted} ({percent(quoteNotAccepted, quoteDecided)}%)</b></span></div></div> : showEmpty('Sin cotizaciones definidas', 'Para calcular conversión, se necesitan cotizaciones aceptadas, rechazadas o vencidas.', ClipboardList)}</section><section className="report-card"><header><div><span className="eyebrow">CLIENTES</span><h2>Actividad por cliente</h2></div></header><DataTable rows={clientRows} columns={clientColumns} empty="No hay actividad comercial o servicios para estos filtros." /></section><section className="report-card report-no-money"><WalletCards size={20} /><div><span className="eyebrow">MONTOS</span><h2>Sin facturación registrada</h2><p>Se puede ver el importe cotizado en Cotizaciones, pero no equivale a ingreso generado ni cobrado.</p></div></section></ReportSection>}
-        {category === 'economicos' && <ReportSection title="Reportes económicos" description="Importes cotizados asociados a servicios, facturación y costos registrados.">
+        {category === 'economicos' && <ReportSection title="Reportes económicos" description="Importes cotizados asociados a servicios y facturación registrada.">
+          <section className="report-card"><header><div><span className="eyebrow">FACTURACIÓN</span><h2>Facturación por mes, cliente y tipo de vehículo</h2></div></header>{showEmpty('Todavía no hay facturas registradas', 'El sistema conserva el importe cotizado en los servicios, pero aún no registra comprobantes de facturación. Abajo se muestran esos importes cotizados como referencia, sin contarlos como ingresos.', WalletCards)}</section>
           {pricedServices.length ? <>
             <div className="report-metric-grid">{Object.entries(pricedServicesTotal).map(([currency, amount]) => <Metric key={currency} icon={WalletCards} label={`Importe cotizado · ${currency}`} value={amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} detail={`${pricedServices.filter(service => service.currency === currency).length} servicios no cancelados con importe`} />)}</div>
+            <div className="reports-chart-grid">
+              {Object.keys(pricedServicesTotal).map(currency => <Fragment key={currency}>
+                <section className="report-card"><header><div><span className="eyebrow">IMPORTE COTIZADO · {currency}</span><h2>Por mes</h2></div></header><AmountBars rows={amountByMonth.filter(row => row.currency === currency)} /></section>
+                <section className="report-card"><header><div><span className="eyebrow">IMPORTE COTIZADO · {currency}</span><h2>Por cliente</h2></div></header><AmountBars rows={amountByClient.filter(row => row.currency === currency)} /></section>
+                <section className="report-card"><header><div><span className="eyebrow">IMPORTE COTIZADO · {currency}</span><h2>Por tipo de vehículo</h2></div></header><AmountBars rows={amountByVehicleType.filter(row => row.currency === currency)} /></section>
+              </Fragment>)}
+            </div>
             <section className="report-card"><header><div><span className="eyebrow">SERVICIOS PROGRAMADOS</span><h2>Importes asociados</h2></div></header><DataTable rows={pricedServices} columns={economicColumns} empty="No hay servicios con importes para estos filtros." /></section>
-            <p className="report-footnote">Estos son importes cotizados guardados en los servicios. No representan facturación, cobros recibidos ni rentabilidad.</p>
+            <p className="report-footnote">Los gráficos agrupan importes cotizados guardados en los servicios. No representan facturación, cobros recibidos ni rentabilidad.</p>
           </> : showEmpty('No hay importes cargados en los servicios del período', 'Al guardar el precio cotizado en un servicio programado, aparecerá acá. El precio cotizado se mostrará separado de facturación y cobros.', WalletCards)}
-          <section className="report-card report-no-money"><span>Para calcular facturación, pagos, saldos, costos y rentabilidad todavía hace falta registrar facturas, cobros y gastos operativos.</span></section>
+          <section className="report-card"><header><div><span className="eyebrow">COTIZACIONES</span><h2>Aceptadas vs. rechazadas</h2></div></header>{decidedAcceptedOrRejected ? <div className="conversion-report"><div className="conversion-bar"><i style={{ width: `${percent(quoteAccepted, decidedAcceptedOrRejected)}%` }} /></div><div><span>Aceptadas <b>{quoteAccepted} ({percent(quoteAccepted, decidedAcceptedOrRejected)}%)</b></span><span>Rechazadas <b>{quotesRejected} ({percent(quotesRejected, decidedAcceptedOrRejected)}%)</b></span></div><p className="report-footnote">No incluye cotizaciones abiertas ni vencidas.</p></div> : showEmpty('Sin cotizaciones aceptadas o rechazadas', 'Este período todavía no tiene cotizaciones con una decisión registrada.', ClipboardList)}</section>
+          <section className="report-card report-no-money"><span>Para calcular ingresos pendientes de cobro, ingresos cobrados, gastos operativos, costos por vehículo y rentabilidad estimada por servicio, hay que registrar facturas, pagos y gastos.</span></section>
         </ReportSection>}
         {category === 'conductores' && <ReportSection title="Reportes de conductores" description="Servicios y horas programadas por conductor."><div className="report-metric-grid"><Metric icon={Users} label="Conductores registrados" value={drivers.length} detail={`${drivers.filter(driver => driver.active).length} activos`} /><Metric icon={Clock3} label="Viajes con conductor" value={driverRows.reduce((sum, row) => sum + row.trips, 0)} detail="Según asignaciones de servicio" /></div><section className="report-card"><header><div><span className="eyebrow">ACTIVIDAD</span><h2>Servicios y horas previstas por conductor</h2></div></header><DataTable rows={driverRows} columns={driverColumns} empty="No hay conductores registrados para mostrar." /></section><p className="report-footnote">Las horas son duración programada, no horas reales trabajadas. Para medir demoras o jornada real, hay que registrar salida y finalización reales.</p></ReportSection>}
         {category === 'incidencias' && <ReportSection title="Reportes de incidencias" description="Cantidad, clasificación y seguimiento de incidentes operativos.">{showEmpty('Todavía no se registran incidencias', 'Hace falta incorporar un registro de incidencias con fecha, servicio, vehículo o conductor, categoría, gravedad, descripción y estado para construir estos reportes.', Wrench)}</ReportSection>}
@@ -222,6 +251,12 @@ function HorizontalBars({ rows, noun }: { rows: { label: string; value: number }
   const maximum = Math.max(1, ...rows.map(row => row.value));
   if (!rows.some(row => row.value > 0)) return <div className="report-empty">No hay viajes asignados para estos filtros.</div>;
   return <div className="vehicle-type-bars">{rows.map(row => <div className="vehicle-type-bar" key={row.label}><div><strong>{row.label}</strong><b>{row.value} {noun}</b></div><div className="vehicle-type-track"><span style={{ width: `${row.value ? Math.max(3, row.value / maximum * 100) : 0}%` }} /></div></div>)}</div>;
+}
+function AmountBars({ rows }: { rows: { label: string; value: number; currency: string }[] }) {
+  const maximum = Math.max(0, ...rows.map(row => row.value));
+  if (!rows.length || !maximum) return <div className="report-empty">No hay importes cotizados en este grupo.</div>;
+  const visible = rows.length > 8 ? [...rows].sort((a, b) => b.value - a.value).slice(0, 8) : rows;
+  return <div className="vehicle-type-bars">{visible.map(row => <div className="vehicle-type-bar" key={`${row.label}-${row.currency}`}><div><strong>{row.label}</strong><b>{row.currency} {row.value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div><div className="vehicle-type-track"><span style={{ width: `${Math.max(2, row.value / maximum * 100)}%` }} /></div></div>)}</div>;
 }
 function TrendLine({ rows }: { rows: { label: string; value: number }[] }) {
   const maxValue = Math.max(1, ...rows.map(row => row.value));

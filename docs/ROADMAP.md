@@ -31,3 +31,13 @@ Evaluar dispositivos o una plataforma de flota que exponga ubicaciones por API. 
 3. Incorporar gastos operativos y costos por unidad o servicio, si se necesita medir rentabilidad.
 4. Mostrar ingresos facturados, cobrados y pendientes por período, cliente y servicio.
 5. Acordar moneda, impuestos y criterios de contabilización con la empresa.
+
+## Indicadores pendientes para reportes económicos
+
+- Ingresos pendientes de cobro.
+- Ingresos cobrados.
+- Gastos operativos.
+- Costos por vehículo.
+- Rentabilidad estimada por servicio.
+
+La primera etapa puede mostrar importes cotizados por mes, cliente y tipo de vehículo usando el precio que ya figura en los servicios. Esos importes deben mantenerse identificados como cotizaciones hasta que existan facturas registradas.
