@@ -247,6 +247,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .weekly-bar-track span { width: 100%; min-height: 2px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, #df555c, #c4262d); }
 .weekly-bar-item strong { color: #3b5266; font-size: 9px; }
 .weekly-bar-item small { color: #8896a2; font-size: 8px; white-space: nowrap; }
+.vehicle-type-bars { display: grid; gap: 12px; margin-top: 16px; }
+.vehicle-type-bar > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
+.vehicle-type-bar strong { color: #3b5266; font-size: 9px; }
+.vehicle-type-bar b { color: #81909d; font-size: 8px; }
+.vehicle-type-track, .unit-usage-track { height: 8px; overflow: hidden; border-radius: 99px; background: #edf1f4; }
+.vehicle-type-track span, .unit-usage-track i { height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg, #cf333b, #e06d72); }
 .report-empty { margin-top: 12px; border-radius: 6px; padding: 18px 10px; color: #8794a0; background: #f7f9fa; font-size: 9px; text-align: center; }
 .quote-rate-main { display: flex; align-items: baseline; gap: 10px; margin-top: 20px; }
 .quote-rate-main strong { color: var(--navy); font-family: 'Barlow Condensed', sans-serif; font-size: 43px; line-height: 1; }
@@ -268,6 +274,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .idle-list strong { color: #3e5367; font-size: 9px; }
 .idle-list small { color: #8a97a2; font-size: 8px; }
 .idle-list > div > b { color: var(--navy); font-family: 'Barlow Condensed', sans-serif; font-size: 18px; }
+.unit-usage-list { display: grid; margin-top: 12px; }
+.unit-usage-row { display: grid; grid-template-columns: minmax(125px, .75fr) minmax(80px, 1.5fr) 28px; align-items: center; gap: 12px; border-top: 1px solid #edf0f2; padding: 9px 0; }
+.unit-usage-row > span { display: grid; gap: 3px; }
+.unit-usage-row strong { color: #3e5367; font-size: 9px; }
+.unit-usage-row small { color: #8a97a2; font-size: 8px; }
+.unit-usage-row > b { color: var(--navy); font-size: 10px; text-align: right; }
 .report-future { display: flex; align-items: center; gap: 12px; border-style: dashed; background: #fbfcfd; }
 .report-future-icon { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 8px; color: #708294; background: #edf1f4; }
 .report-future > div { flex: 1; }
