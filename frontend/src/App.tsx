@@ -1,6 +1,6 @@
-import { Activity, BusFront, CalendarDays, Check, ChevronDown, ClipboardList, KeyRound, LayoutDashboard, LockKeyhole, LogOut, MapPinned, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Bell, BusFront, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Clock3, KeyRound, LayoutDashboard, LogOut, MapPin, MapPinned, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, getCurrentUser, getToken, listClients, listUsers, Role, saveToken, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User } from './auth';
+import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, Driver, getCurrentUser, getToken, listClients, listDrivers, listServices, listUsers, listVehicles, Role, saveToken, ServiceRecord, ServiceStatus, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User, Vehicle } from './auth';
 import { FleetPage } from './FleetPages';
 import { QuotesPage } from './QuotesPage';
 import { ReportsPage } from './ReportsPage';
@@ -74,36 +74,76 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
   </header>;
 }
 
-function HomePage({ user }: { user: User }) {
-  return <>
+function dashboardDateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
+function dashboardDateLabel(date: Date) { return new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date); }
+function dashboardDayOffset(day: string) { const date = new Date(`${day}T00:00:00`); date.setDate(date.getDate() + 1); return dashboardDateKey(date); }
+function dashboardStatus(status: ServiceStatus) {
+  return ({ PENDIENTE_ASIGNACION: 'Pendiente de asignación', PROGRAMADO: 'Programado', CONFIRMADO: 'Confirmado', EN_CURSO: 'En curso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado' } as Record<ServiceStatus, string>)[status];
+}
+function HomePage({ user, onOpenServices, onNavigate }: { user: User; onOpenServices: (date: string, status?: ServiceStatus) => void; onNavigate: (page: Page) => void }) {
+  const token = getToken() ?? '';
+  const [today] = useState(() => dashboardDateKey(new Date()));
+  const [agendaDate, setAgendaDate] = useState(today);
+  const [todayServices, setTodayServices] = useState<ServiceRecord[]>([]);
+  const [agendaServices, setAgendaServices] = useState<ServiceRecord[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let cancelled = false; setLoading(true); setError('');
+    Promise.all([listServices(token, today, today), agendaDate === today ? listServices(token, today, today) : listServices(token, agendaDate, agendaDate), listVehicles(token), listDrivers(token)])
+      .then(([todayRows, agendaRows, vehicleRows, driverRows]) => { if (!cancelled) { setTodayServices(todayRows); setAgendaServices(agendaRows); setVehicles(vehicleRows); setDrivers(driverRows); } })
+      .catch(failure => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'No se pudo cargar la operación del día.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [agendaDate, today, token]);
+
+  const summary: { label: string; status?: ServiceStatus; count: number; icon: typeof CalendarDays; tone: string }[] = [
+    { label: 'Servicios de hoy', count: todayServices.length, icon: CalendarDays, tone: 'navy' },
+    { label: 'Confirmados', status: 'CONFIRMADO', count: todayServices.filter(service => service.status === 'CONFIRMADO').length, icon: CheckCircle2, tone: 'blue' },
+    { label: 'En curso', status: 'EN_CURSO', count: todayServices.filter(service => service.status === 'EN_CURSO').length, icon: Activity, tone: 'amber' },
+    { label: 'Finalizados', status: 'FINALIZADO', count: todayServices.filter(service => service.status === 'FINALIZADO').length, icon: Check, tone: 'green' },
+    { label: 'Pendientes de asignación', status: 'PENDIENTE_ASIGNACION', count: todayServices.filter(service => service.status === 'PENDIENTE_ASIGNACION').length, icon: CircleAlert, tone: 'red' },
+  ];
+  const todayDate = new Date(`${today}T00:00:00`);
+  const upcomingAlerts = [
+    ...todayServices.filter(service => service.status !== 'CANCELADO' && (!service.assignedVehicleId || !service.assignedDriverId)).map(service => ({ id: `service-${service.id}`, title: `${service.number} · ${service.clientName}`, detail: [!service.assignedVehicleId && 'Falta asignar vehículo', !service.assignedDriverId && 'Falta asignar conductor'].filter(Boolean).join(' · '), date: service.startsAt.slice(11, 16), kind: 'critical' as const })),
+    ...vehicles.filter(vehicle => vehicle.documentationExpiresAt).map(vehicle => {
+      const expiry = new Date(`${vehicle.documentationExpiresAt}T00:00:00`); const days = Math.ceil((expiry.getTime() - todayDate.getTime()) / 86_400_000);
+      return { id: `vehicle-${vehicle.id}`, title: `Documentación · ${vehicle.registration}`, detail: days < 0 ? `Vencida el ${vehicle.documentationExpiresAt}` : days === 0 ? 'Vence hoy' : `Vence en ${days} días`, date: vehicle.documentationExpiresAt!, kind: (days < 0 ? 'critical' : 'warning') as 'critical' | 'warning', visible: days <= 30 };
+    }).filter(alert => alert.visible).map(({ visible: _visible, ...alert }) => alert),
+    ...drivers.filter(driver => driver.licenseExpiresAt).map(driver => {
+      const expiry = new Date(`${driver.licenseExpiresAt}T00:00:00`); const days = Math.ceil((expiry.getTime() - todayDate.getTime()) / 86_400_000);
+      return { id: `driver-${driver.id}`, title: `Licencia · ${driver.fullName}`, detail: days < 0 ? `Vencida el ${driver.licenseExpiresAt}` : days === 0 ? 'Vence hoy' : `Vence en ${days} días`, date: driver.licenseExpiresAt!, kind: (days < 0 ? 'critical' : 'warning') as 'critical' | 'warning', visible: days <= 30 };
+    }).filter(alert => alert.visible).map(({ visible: _visible, ...alert }) => alert),
+  ];
+  const orderedAgenda = [...agendaServices].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const greeting = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const displayDate = dashboardDateLabel(new Date(`${agendaDate}T00:00:00`));
+
+  return <div className="dashboard-home">
     <div className="breadcrumb"><span>OPERATIVA</span><b>/</b> INICIO</div>
-    <section className="welcome-row">
-      <div>
-        <div className="eyebrow"><i /> CENTRO DE OPERACIONES</div>
-        <h1>Buen día, {user.fullName.split(' ')[0]}</h1>
-        <p>Coordiná el trabajo diario de Turismo El Puente desde un solo lugar.</p>
-      </div>
-      <div className="session-pill"><Activity size={16} /><span>Sesión activa</span></div>
+    <section className="dashboard-welcome">
+      <div><div className="eyebrow"><i /> CENTRO DE OPERACIONES</div><h1>{greeting}, {user.fullName.split(/\s+/)[0]}.</h1><p>¿Cómo viene la operación de hoy?</p><span className="dashboard-today-date">{dashboardDateLabel(todayDate)}</span></div>
+      <button type="button" className="dashboard-notification" onClick={() => document.getElementById('dashboard-alerts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Bell size={17} /><span>Alertas</span>{upcomingAlerts.length > 0 && <b>{upcomingAlerts.length}</b>}</button>
     </section>
-    <section className="phase-card">
-      <div className="phase-mark"><LockKeyhole size={23} /></div>
-      <div className="phase-copy">
-        <div className="eyebrow">GESTIÓN OPERATIVA</div>
-        <h2>Clientes, flota y servicios conectados</h2>
-        <p>Administrá clientes, mantené vehículos y conductores, y organizá los servicios en calendario mensual, semanal o diario.</p>
-      </div>
-      <div className="phase-number"><span>02</span><small>GESTIÓN</small></div>
+    {error && <div className="inline-error" role="alert">{error}</div>}
+    <section className="dashboard-section"><header className="dashboard-section-head"><div><div className="eyebrow">RESUMEN DIARIO</div><h2>Servicios de hoy</h2></div><button className="dashboard-text-link" onClick={() => onOpenServices(today)}>Ver todos los servicios <ArrowRight size={14} /></button></header>
+      {loading ? <div className="dashboard-loading">Cargando servicios del día…</div> : <div className="dashboard-stat-grid">{summary.map(item => { const Icon = item.icon; return <button key={item.label} className={`dashboard-stat ${item.tone}`} onClick={() => onOpenServices(today, item.status)} type="button"><span className="dashboard-stat-icon"><Icon size={17} /></span><span className="dashboard-stat-copy"><small>{item.label}</small><strong>{item.count}</strong></span><ArrowRight size={15} className="dashboard-stat-arrow" /></button>; })}</div>}
     </section>
-    <section className="section-heading">
-      <div><div className="eyebrow">SIGUIENTES MÓDULOS</div><h2>La operación, conectada</h2></div>
-      <p>Seguimos incorporando herramientas con información real de la empresa.</p>
-    </section>
-    <div className="module-grid">
-      <article className="module-card"><div className="module-icon"><ClipboardList size={20} /></div><span className="module-index">04</span><h3>Cotizaciones</h3><p>Solicitudes, seguimiento y conversión a servicio.</p><span className="module-state">Disponible</span></article>
-      <article className="module-card"><div className="module-icon"><BusFront size={20} /></div><span className="module-index">05</span><h3>Asignación operativa</h3><p>Vehículos y conductores con control de disponibilidad antes de iniciar.</p><span className="module-state">Disponible</span></article>
-      <article className="module-card"><div className="module-icon"><MapPinned size={20} /></div><span className="module-index">06</span><h3>Novedades e informes</h3><p>Seguimiento de servicios e indicadores de operación.</p><span className="module-state">Planificado</span></article>
+    <div className="dashboard-lower-grid">
+      <section className="dashboard-section dashboard-agenda"><header className="dashboard-section-head"><div><div className="eyebrow">OPERACIÓN DIARIA</div><h2>Agenda de hoy</h2></div><div className="dashboard-date-nav"><button type="button" aria-label="Día anterior" onClick={() => setAgendaDate(date => { const prev = new Date(`${date}T00:00:00`); prev.setDate(prev.getDate() - 1); return dashboardDateKey(prev); })}><ChevronLeft size={16} /></button><label><CalendarDays size={14} /><span>{displayDate}</span><input aria-label="Elegir fecha de agenda" type="date" value={agendaDate} onChange={event => event.target.value && setAgendaDate(event.target.value)} /></label><button type="button" aria-label="Día siguiente" onClick={() => setAgendaDate(dashboardDayOffset)}><ChevronRight size={16} /></button></div></header>
+        {loading ? <div className="dashboard-loading">Cargando agenda…</div> : orderedAgenda.length === 0 ? <div className="dashboard-empty"><CalendarDays size={22} /><strong>No hay servicios para esta fecha</strong><span>Al crear o programar un servicio, va a aparecer en esta agenda.</span></div> : <div className="dashboard-agenda-list">{orderedAgenda.slice(0, 5).map(service => <article key={service.id} className={`dashboard-agenda-item ${!service.assignedDriverId || !service.assignedVehicleId ? 'incomplete' : ''}`}><time>{service.startsAt.slice(11, 16)}</time><div className="dashboard-agenda-main"><div className="dashboard-agenda-title"><strong>{service.number}</strong><span className={`dashboard-status status-${service.status.toLowerCase()}`}>{dashboardStatus(service.status)}</span></div><p>{service.serviceType} · {service.clientName}</p><div className="dashboard-route"><MapPin size={12} />{service.origin} <span>→</span> {service.destination}</div><div className="dashboard-assignments"><span className={!service.assignedVehicleId ? 'missing' : ''}><BusFront size={12} />{service.assignedVehicleRegistration || 'Sin vehículo'}</span><span className={!service.assignedDriverId ? 'missing' : ''}><Users size={12} />{service.assignedDriverName || 'Sin conductor'}</span></div></div></article>)}</div>}
+        {orderedAgenda.length > 5 && <p className="dashboard-agenda-more">Mostrando 5 de {orderedAgenda.length} servicios.</p>}
+        <button type="button" className="dashboard-all-services" onClick={() => onOpenServices(agendaDate)}>Ver todos los servicios <ArrowRight size={14} /></button>
+      </section>
+      <section className="dashboard-section dashboard-alerts" id="dashboard-alerts"><header className="dashboard-section-head"><div><div className="eyebrow">CENTRO DE ALERTAS</div><h2>Requieren atención</h2></div><span className="dashboard-alert-count">{upcomingAlerts.length}</span></header>
+        {loading ? <div className="dashboard-loading">Revisando alertas…</div> : upcomingAlerts.length === 0 ? <div className="dashboard-empty dashboard-no-alerts"><CheckCircle2 size={23} /><strong>Todo en orden</strong><span>No hay asignaciones incompletas ni vencimientos próximos detectados.</span></div> : <div className="dashboard-alert-list">{upcomingAlerts.map(alert => <button key={alert.id} type="button" className={`dashboard-alert ${alert.kind}`} onClick={() => alert.id.startsWith('service-') ? onOpenServices(today, 'PENDIENTE_ASIGNACION') : onNavigate(alert.id.startsWith('vehicle-') ? 'flota' : 'servicios')}><span className="dashboard-alert-icon">{alert.kind === 'critical' ? <AlertTriangle size={16} /> : <Clock3 size={16} />}</span><span><strong>{alert.title}</strong><small>{alert.detail}</small></span><ArrowRight size={14} /></button>)}</div>}
+      </section>
     </div>
-  </>;
+    <section className="dashboard-section dashboard-quick"><header className="dashboard-section-head"><div><div className="eyebrow">ACCESOS RÁPIDOS</div><h2>Ir a</h2></div></header><div className="dashboard-quick-grid">{[{ page: 'servicios' as Page, icon: CalendarDays, label: 'Servicios', detail: 'Abrir agenda operativa' }, { page: 'cotizaciones' as Page, icon: ClipboardList, label: 'Cotizaciones', detail: 'Ver solicitudes y presupuestos' }, { page: 'flota' as Page, icon: BusFront, label: 'Flota', detail: 'Vehículos y conductores' }, { page: 'clientes' as Page, icon: Users, label: 'Clientes', detail: 'Buscar o administrar clientes' }].map(item => { const Icon = item.icon; return <button key={item.page} onClick={() => item.page === 'servicios' ? onOpenServices(today) : onNavigate(item.page)}><Icon size={17} /><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowRight size={14} /></button>; })}</div></section>
+  </div>;
 }
 
 const emptyClient: ClientInput = { type: 'PERSONA', name: '', contactName: '', email: '', phone: '', taxId: '', notes: '' };
@@ -319,16 +359,19 @@ function UsersPage({ currentUser }: { currentUser: User }) {
 
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [page, setPage] = useState<Page>('inicio');
+  const [serviceJump, setServiceJump] = useState<{ date: string; status?: ServiceStatus } | null>(null);
+  function navigate(nextPage: Page) { setServiceJump(null); setPage(nextPage); }
+  function openServices(date: string, status?: ServiceStatus) { setServiceJump({ date, status }); setPage('servicios'); }
   const content = page === 'clientes' ? <ClientsPage />
       : page === 'flota' ? <FleetPage />
-        : page === 'servicios' ? <ServicesPage />
-          : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => setPage('servicios')} />
+        : page === 'servicios' ? <ServicesPage key={`${serviceJump?.date ?? 'default'}-${serviceJump?.status ?? 'all'}`} initialDate={serviceJump?.date} initialStatus={serviceJump?.status} />
+          : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => navigate('servicios')} />
           : page === 'reportes' ? <ReportsPage />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
-        : <HomePage user={user} />;
+        : <HomePage user={user} onOpenServices={openServices} onNavigate={navigate} />;
   return <div className="app-shell">
-    <Header user={user} page={page} onNavigate={setPage} onLogout={onLogout} />
+    <Header user={user} page={page} onNavigate={navigate} onLogout={onLogout} />
     <main className="content">{content}</main>
   </div>;
 }

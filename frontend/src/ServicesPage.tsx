@@ -47,13 +47,13 @@ const defaultInput = (): ServiceInput => {
   return { clientId: 0, serviceType: '', tripType: 'IDA', startsAt: localDateTimeInput(start), endsAt: localDateTimeInput(end), origin: '', destination: '', intermediateStops: '', passengerCount: 1, luggageCount: 0, requestedUnitType: '', assignedVehicleId: null, assignedDriverId: null, quoteId: null, quotedAmount: null, currency: 'ARS', status: 'PENDIENTE_ASIGNACION', observations: '' };
 };
 
-export function ServicesPage() {
+export function ServicesPage({ initialDate, initialStatus }: { initialDate?: string; initialStatus?: ServiceStatus }) {
   const token = getToken() ?? '';
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [period, setPeriod] = useState<Period>('mes');
-  const [presentation, setPresentation] = useState<Presentation>('calendario');
+  const [selectedDate, setSelectedDate] = useState(() => initialDate ? parseDateKey(initialDate) : new Date());
+  const [period, setPeriod] = useState<Period>(() => initialDate ? 'dia' : 'mes');
+  const [presentation, setPresentation] = useState<Presentation>(() => initialDate ? 'lista' : 'calendario');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(initialStatus ?? '');
   const [services, setServices] = useState<ServiceRecord[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
