@@ -41,3 +41,11 @@ Evaluar dispositivos o una plataforma de flota que exponga ubicaciones por API. 
 - Rentabilidad estimada por servicio.
 
 La primera etapa puede mostrar importes cotizados por mes, cliente y tipo de vehículo usando el precio que ya figura en los servicios. Esos importes deben mantenerse identificados como cotizaciones hasta que existan facturas registradas.
+
+# To-do futuro: métricas avanzadas de flota
+
+- Kilómetros recorridos por servicio y por unidad, con odómetro inicial y final.
+- Porcentaje de utilización por unidad, después de definir horas disponibles y guardar horarios reales.
+- Costos de mantenimiento asociados a cada vehículo.
+
+La cantidad de servicios, las horas programadas y el vencimiento documental ya se pueden consultar con los datos actuales.
