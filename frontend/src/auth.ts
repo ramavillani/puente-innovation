@@ -19,7 +19,7 @@ export type VehicleInput = Omit<Vehicle, 'id' | 'createdAt' | 'updatedAt' | 'cre
 export type Driver = {
   id: number; fullName: string; dni: string; phone: string | null; email: string | null; licenseNumber: string | null;
   licenseCategory: string | null; licenseExpiresAt: string | null; active: boolean; observations: string | null;
-  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null; photoData: string | null;
 };
 export type DriverInput = Omit<Driver, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 export type ServiceStatus = 'PENDIENTE_ASIGNACION' | 'PROGRAMADO' | 'CONFIRMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO';

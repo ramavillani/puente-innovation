@@ -23,7 +23,7 @@ La interfaz está en la sección **Clientes** del menú superior. No incluye reg
 
 ## Módulo de flota y conductores
 
-Las secciones **Flota → Vehículos** y **Flota → Conductores** permiten a ADMIN y OPERADOR administrar registros reales. No se cargan unidades ni personas de ejemplo.
+Las secciones **Flota → Vehículos** y **Flota → Conductores** permiten a ADMIN y OPERADOR administrar registros reales. Conductores tiene vistas de tarjetas con foto y tabla; las fotos se optimizan en el navegador y se guardan con el registro. No se cargan unidades ni personas de ejemplo.
 
 - Vehículos: galería por tipo (Bus 46, Bus 37, Minibus, Sprinter y Hiace) con capacidades de referencia y conteos tomados de la base. Cada tarjeta abre el detalle de las unidades reales. La ficha registra patente única, tipo, marca, modelo, año, capacidad, estado, documentación, vencimiento y mantenimiento.
 - Conductores: nombre, DNI único, contacto, licencia, categoría, vencimiento, estado y observaciones.
@@ -80,3 +80,4 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 5. Asignaciones, validación de capacidad y disponibilidad — implementado.
 6. Novedades, panel conectado a datos e informes.
 7. Verificación de flujos, documentación y preparación para operación.
+8. Seguimiento GPS en vivo cuando esté disponible el acceso al proveedor — pendiente; ver [To-do GPS](docs/ROADMAP.md).

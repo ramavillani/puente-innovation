@@ -28,10 +28,16 @@ public final class FleetDtos {
     public record DriverRequest(@NotBlank @Size(max = 160) String fullName, @NotBlank @Size(max = 20) String dni,
                                 @Size(max = 40) String phone, @Email @Size(max = 254) String email,
                                 @Size(max = 40) String licenseNumber, @Size(max = 60) String licenseCategory,
-                                LocalDate licenseExpiresAt, boolean active, @Size(max = 1500) String observations) {}
+                                LocalDate licenseExpiresAt, boolean active, @Size(max = 1500) String observations,
+                                @Size(max = 400000) String photoData) {
+        public DriverRequest(String fullName, String dni, String phone, String email, String licenseNumber,
+                             String licenseCategory, LocalDate licenseExpiresAt, boolean active, String observations) {
+            this(fullName, dni, phone, email, licenseNumber, licenseCategory, licenseExpiresAt, active, observations, null);
+        }
+    }
     public record DriverStatusRequest(@NotNull Boolean active) {}
     public record DriverResponse(Long id, String fullName, String dni, String phone, String email,
                                  String licenseNumber, String licenseCategory, LocalDate licenseExpiresAt,
                                  boolean active, String observations, Instant createdAt, Instant updatedAt,
-                                 String createdBy, String updatedBy) {}
+                                 String createdBy, String updatedBy, String photoData) {}
 }

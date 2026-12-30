@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, Power, Search, Users, X } from 'lucide-react';
+import { Check, LayoutGrid, List, Pencil, Plus, Power, Search, UserRound, Users, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createDriver, createVehicle, Driver, DriverInput, getToken, listDrivers, listVehicles, setDriverActive, setVehicleStatus, updateDriver, updateVehicle, Vehicle, VehicleInput, VehicleStatus } from './auth';
 
@@ -18,7 +18,28 @@ const fleetModels = [
 ];
 const normalizedType = (type: string) => type.replace(/\s+/g, '').toLowerCase();
 const emptyVehicle: VehicleInput = { registration: '', unitType: '', brand: '', model: '', modelYear: null, passengerCapacity: 1, luggageCapacity: 0, status: 'DISPONIBLE', observations: '', documentation: '', documentationExpiresAt: null, maintenanceInfo: '' };
-const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '' };
+const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '', photoData: null };
+async function encodeDriverPhoto(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Elegí una foto en formato JPG, PNG o WebP.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('La foto original no puede superar los 10 MB.');
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const loaded = new Image();
+      loaded.onload = () => resolve(loaded);
+      loaded.onerror = () => reject(new Error('No se pudo abrir la foto seleccionada.'));
+      loaded.src = url;
+    });
+    const scale = Math.min(1, 640 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const photo = canvas.toDataURL('image/jpeg', 0.76);
+    if (photo.length > 400_000) throw new Error('La foto sigue siendo muy pesada. Probá con una imagen más liviana.');
+    return photo;
+  } finally { URL.revokeObjectURL(url); }
+}
 
 export function FleetPage() {
   const [tab, setTab] = useState<'vehicles' | 'drivers'>('vehicles');
@@ -133,7 +154,7 @@ function FleetTypeCard({ model, unitCount, availableCount, onView, onAdd, select
   const stepPhoto = (direction: number) => setPhotoIndex(index => (index + direction + model.photos.length) % model.photos.length);
   return <>
     <div className="fleet-type-visual">
-      <img src={model.photos[photoIndex]} alt={`${model.type} de Turismo El Puente`} loading="lazy" />
+      <button className="fleet-photo-open" type="button" onClick={onView} aria-label={`Ver unidades ${model.type}`} aria-pressed={selected}><img src={model.photos[photoIndex]} alt={`${model.type} de Turismo El Puente`} loading="lazy" /></button>
       <span className="fleet-capacity-badge">{model.seats} butacas</span>
       {model.photos.length > 1 && <>
         <button className="fleet-photo-arrow previous" type="button" onClick={() => stepPhoto(-1)} aria-label={`Foto anterior de ${model.type}`}>‹</button>
@@ -145,7 +166,7 @@ function FleetTypeCard({ model, unitCount, availableCount, onView, onAdd, select
       <div className="fleet-type-title"><h2>{model.type}</h2><span>{unitCount} {unitCount === 1 ? 'unidad' : 'unidades'}</span></div>
       <p>{model.subtitle}</p><div className="fleet-availability">{availableCount} disponibles · {unitCount - availableCount} no disponibles</div>
     </button>
-    <div className="fleet-type-actions"><button className="text-action" onClick={onView}>{selected ? 'Ocultar unidades' : 'Ver unidades'} <span>→</span></button><button className="fleet-add-unit" onClick={onAdd}><Plus size={14} /> Agregar unidad</button></div>
+    <div className="fleet-type-actions"><button className="fleet-units-button" onClick={onView} aria-pressed={selected}>{selected ? 'Ocultar unidades' : 'Ver unidades'} <span>→</span></button><button className="fleet-add-unit" onClick={onAdd}><Plus size={14} /> Agregar unidad</button></div>
   </>;
 }
 
@@ -160,6 +181,7 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
   const [editing, setEditing] = useState<Driver | null>(null);
   const [draft, setDraft] = useState<DriverInput>(emptyDriver);
   const [saving, setSaving] = useState(false);
+  const [view, setView] = useState<'cards' | 'list'>('cards');
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -169,7 +191,13 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
     return () => { cancelled = true; };
   }, [refresh, search, token]);
   function openCreate() { setEditing(null); setDraft({ ...emptyDriver }); setError(''); setModal(true); }
-  function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '' }); setError(''); setModal(true); }
+  function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '', photoData: driver.photoData }); setError(''); setModal(true); }
+  async function choosePhoto(file?: File) {
+    if (!file) return;
+    setError('');
+    try { const photoData = await encodeDriverPhoto(file); setDraft(current => ({ ...current, photoData })); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo preparar la foto.'); }
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError('');
     const phone = draft.phone?.trim() ?? '';
@@ -190,9 +218,12 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
   }
   return <>
     <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> PERSONAL OPERATIVO</div><h1>Conductores</h1><p>Datos de contacto y vigencia de licencias.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo conductor</button></div></section>
-    <section className="clients-panel"><div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, DNI, teléfono o licencia" aria-label="Buscar conductores" /></label><span className="record-count">{drivers.length} {drivers.length === 1 ? 'conductor' : 'conductores'}</span></div>
+    <section className="clients-panel"><div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, DNI, teléfono o licencia" aria-label="Buscar conductores" /></label><div className="driver-toolbar-end"><div className="driver-view-toggle" role="group" aria-label="Vista de conductores"><button type="button" className={view === 'cards' ? 'active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><LayoutGrid size={14} /> Fotos</button><button type="button" className={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} /> Lista</button></div><span className="record-count">{drivers.length} {drivers.length === 1 ? 'conductor' : 'conductores'}</span></div></div>
       {error && !modal && <div className="inline-error" role="alert">{error}</div>}
-      {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : <div className="table-scroll"><table className="clients-table fleet-table"><thead><tr><th>CONDUCTOR</th><th>DNI</th><th>LICENCIA</th><th>VENCIMIENTO</th><th>CONTACTO</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead><tbody>{drivers.map(driver => <tr key={driver.id} className={driver.active ? '' : 'inactive-row'}>
+      {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : view === 'cards' ? <div className="driver-card-grid">{drivers.map(driver => <article key={driver.id} className={`driver-card ${driver.active ? '' : 'inactive-row'}`}>
+        <div className="driver-card-photo">{driver.photoData ? <img src={driver.photoData} alt={`Foto de ${driver.fullName}`} loading="lazy" /> : <div className="driver-photo-placeholder"><UserRound size={34} /><span>{driver.fullName.split(/\s+/).slice(0, 2).map(name => name[0]).join('').toUpperCase()}</span></div>}<span className={driver.active ? 'driver-state active' : 'driver-state inactive'}>{driver.active ? 'Activo' : 'Inactivo'}</span></div>
+        <div className="driver-card-content"><h2>{driver.fullName}</h2><p className="driver-card-dni">DNI {driver.dni}</p><div className="driver-card-details"><span><b>Licencia</b>{[driver.licenseNumber, driver.licenseCategory].filter(Boolean).join(' · ') || 'Sin datos'}</span><span><b>Vencimiento</b>{driver.licenseExpiresAt ? <span className={expired(driver.licenseExpiresAt) ? 'expiry-alert' : ''}>{driver.licenseExpiresAt}</span> : 'Sin fecha cargada'}</span><span><b>Contacto</b>{driver.phone || driver.email || 'Sin datos'}</span></div><div className="driver-card-actions"><button type="button" onClick={() => openEdit(driver)}><Pencil size={14} /> Editar</button><button type="button" onClick={() => toggleActive(driver)}><Power size={14} /> {driver.active ? 'Desactivar' : 'Activar'}</button></div></div>
+      </article>)}</div> : <div className="table-scroll"><table className="clients-table fleet-table"><thead><tr><th>CONDUCTOR</th><th>DNI</th><th>LICENCIA</th><th>VENCIMIENTO</th><th>CONTACTO</th><th>ESTADO</th><th aria-label="Acciones" /></tr></thead><tbody>{drivers.map(driver => <tr key={driver.id} className={driver.active ? '' : 'inactive-row'}>
         <td><strong>{driver.fullName}</strong><small>{driver.observations || `Actualizado por ${driver.updatedBy ?? '—'}`}</small></td><td>{driver.dni}</td><td>{[driver.licenseNumber, driver.licenseCategory].filter(Boolean).join(' · ') || '—'}</td>
         <td>{driver.licenseExpiresAt ? <span className={expired(driver.licenseExpiresAt) ? 'expiry-alert' : ''}>{expired(driver.licenseExpiresAt) ? 'Vencida · ' : ''}{driver.licenseExpiresAt}</span> : 'Sin fecha cargada'}</td>
         <td>{driver.phone || driver.email || '—'}</td><td><span className={driver.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{driver.active ? 'Activo' : 'Inactivo'}</span></td>
@@ -203,6 +234,7 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
       <header className="modal-header"><div><div className="eyebrow">DATOS DEL CONDUCTOR</div><h2 id="driver-form-title">{editing ? 'Editar conductor' : 'Nuevo conductor'}</h2></div><button className="modal-close" type="button" onClick={() => !saving && setModal(false)} aria-label="Cerrar"><X size={18} /></button></header>
       <form onSubmit={save} className="client-form">
         <label className="form-field full-field">Nombre y apellido<input autoFocus value={draft.fullName} onChange={event => setDraft({ ...draft, fullName: event.target.value })} required maxLength={160} /></label>
+        <div className="form-field full-field"><span className="form-field-label">Foto del conductor</span><div className="driver-photo-editor">{draft.photoData ? <img src={draft.photoData} alt="Vista previa de la foto del conductor" /> : <div className="driver-photo-editor-placeholder"><UserRound size={26} /></div>}<div><label className="driver-photo-upload">Elegir foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void choosePhoto(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label>{draft.photoData && <button type="button" className="driver-photo-remove" onClick={() => setDraft({ ...draft, photoData: null })}>Quitar foto</button>}<small className="field-hint">JPG, PNG o WebP. Se optimiza para el sistema; máximo 10 MB por archivo original.</small></div></div></div>
         <label className="form-field">DNI<input value={draft.dni} onChange={event => setDraft({ ...draft, dni: event.target.value })} required maxLength={20} /></label>
         <label className="form-field">Teléfono<input type="tel" value={draft.phone ?? ''} onChange={event => setDraft({ ...draft, phone: event.target.value })} maxLength={40} /><small className="field-hint">11 seguido de ocho dígitos; se permiten espacios o guiones.</small></label>
         <label className="form-field">Email<input type="email" value={draft.email ?? ''} onChange={event => setDraft({ ...draft, email: event.target.value })} maxLength={254} /></label>

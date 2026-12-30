@@ -28,7 +28,7 @@ public class DriverService {
         Fields fields = fields(request);
         checkDni(fields.dni(), null);
         DriverEntity driver = drivers.save(new DriverEntity(fields.fullName(), fields.dni(), fields.phone(), fields.email(),
-                fields.licenseNumber(), fields.licenseCategory(), fields.licenseExpiresAt(), fields.observations(), actor(actorEmail)));
+                fields.licenseNumber(), fields.licenseCategory(), fields.licenseExpiresAt(), fields.observations(), fields.photoData(), actor(actorEmail)));
         audit.record(actorEmail, "CREATED", "DRIVER", driver.getId());
         return response(driver);
     }
@@ -37,7 +37,7 @@ public class DriverService {
         Fields fields = fields(request);
         checkDni(fields.dni(), id);
         driver.update(fields.fullName(), fields.dni(), fields.phone(), fields.email(), fields.licenseNumber(),
-                fields.licenseCategory(), fields.licenseExpiresAt(), request.active(), fields.observations(), actor(actorEmail));
+                fields.licenseCategory(), fields.licenseExpiresAt(), request.active(), fields.observations(), fields.photoData(), actor(actorEmail));
         audit.record(actorEmail, "UPDATED", "DRIVER", id);
         return response(driver);
     }
@@ -56,7 +56,7 @@ public class DriverService {
         String dni = request.dni().replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);
         if (dni.isBlank()) throw new IllegalArgumentException("Ingresá un DNI válido");
         return new Fields(request.fullName().strip(), dni, normalizePhone(request.phone()), clean(request.email()), clean(request.licenseNumber()),
-                clean(request.licenseCategory()), request.licenseExpiresAt(), clean(request.observations()));
+                clean(request.licenseCategory()), request.licenseExpiresAt(), clean(request.observations()), cleanPhoto(request.photoData()));
     }
     private static String normalizePhone(String value) {
         String phone = clean(value);
@@ -66,12 +66,20 @@ public class DriverService {
         if (!digits.matches("11[0-9]{8}")) throw new IllegalArgumentException("El teléfono debe tener 11 y ocho dígitos más (10 dígitos en total)");
         return digits;
     }
+    private static String cleanPhoto(String value) {
+        String photo = clean(value);
+        if (photo == null) return null;
+        if (photo.length() > 400_000 || !photo.matches("^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$")) {
+            throw new IllegalArgumentException("La foto no tiene un formato válido o supera el tamaño permitido");
+        }
+        return photo;
+    }
     private static String clean(String value) { return value == null || value.isBlank() ? null : value.strip(); }
     private static DriverResponse response(DriverEntity driver) {
         return new DriverResponse(driver.getId(), driver.getFullName(), driver.getDni(), driver.getPhone(), driver.getEmail(),
                 driver.getLicenseNumber(), driver.getLicenseCategory(), driver.getLicenseExpiresAt(), driver.isActive(),
-                driver.getObservations(), driver.getCreatedAt(), driver.getUpdatedAt(), driver.getCreatedByName(), driver.getUpdatedByName());
+                driver.getObservations(), driver.getCreatedAt(), driver.getUpdatedAt(), driver.getCreatedByName(), driver.getUpdatedByName(), driver.getPhotoData());
     }
     private record Fields(String fullName, String dni, String phone, String email, String licenseNumber,
-                          String licenseCategory, java.time.LocalDate licenseExpiresAt, String observations) {}
+                          String licenseCategory, java.time.LocalDate licenseExpiresAt, String observations, String photoData) {}
 }

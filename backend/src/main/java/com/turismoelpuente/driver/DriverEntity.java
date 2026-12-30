@@ -38,6 +38,8 @@ public class DriverEntity {
     private boolean active = true;
     @Column(length = 1500)
     private String observations;
+    @Column(name = "photo_data", columnDefinition = "TEXT")
+    private String photoData;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false)
@@ -49,10 +51,10 @@ public class DriverEntity {
 
     protected DriverEntity() {}
     public DriverEntity(String fullName, String dni, String phone, String email, String licenseNumber,
-                        String licenseCategory, LocalDate licenseExpiresAt, String observations, UserEntity actor) {
+                        String licenseCategory, LocalDate licenseExpiresAt, String observations, String photoData, UserEntity actor) {
         this.fullName = fullName; this.dni = dni; this.phone = phone; this.email = email;
         this.licenseNumber = licenseNumber; this.licenseCategory = licenseCategory;
-        this.licenseExpiresAt = licenseExpiresAt; this.observations = observations;
+        this.licenseExpiresAt = licenseExpiresAt; this.observations = observations; this.photoData = photoData;
         this.createdBy = actor; this.updatedBy = actor;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
@@ -67,15 +69,18 @@ public class DriverEntity {
     public LocalDate getLicenseExpiresAt() { return licenseExpiresAt; }
     public boolean isActive() { return active; }
     public String getObservations() { return observations; }
+    public String getPhotoData() { return photoData; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public String getCreatedByName() { return createdBy == null ? null : createdBy.getFullName(); }
     public String getUpdatedByName() { return updatedBy == null ? null : updatedBy.getFullName(); }
     public void update(String fullName, String dni, String phone, String email, String licenseNumber,
-                       String licenseCategory, LocalDate licenseExpiresAt, boolean active, String observations, UserEntity actor) {
+                       String licenseCategory, LocalDate licenseExpiresAt, boolean active, String observations,
+                       String photoData, UserEntity actor) {
         this.fullName = fullName; this.dni = dni; this.phone = phone; this.email = email;
         this.licenseNumber = licenseNumber; this.licenseCategory = licenseCategory;
-        this.licenseExpiresAt = licenseExpiresAt; this.active = active; this.observations = observations; this.updatedBy = actor;
+        this.licenseExpiresAt = licenseExpiresAt; this.active = active; this.observations = observations;
+        this.photoData = photoData; this.updatedBy = actor;
     }
     public void setActive(boolean active, UserEntity actor) { this.active = active; this.updatedBy = actor; }
 }
