@@ -24,7 +24,17 @@ public final class ServiceDtos {
                                  @DecimalMin("0.00") BigDecimal quotedAmount,
                                  @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,
                                  @NotNull ServiceStatus status, @Size(max = 1500) String observations,
-                                 LocalDateTime actualStartsAt, LocalDateTime actualEndsAt) {}
+                                 LocalDateTime actualStartsAt, LocalDateTime actualEndsAt) {
+        public ServiceRequest(Long clientId, String serviceType, TripType tripType, LocalDateTime startsAt,
+                              LocalDateTime endsAt, String origin, String destination, String intermediateStops,
+                              int passengerCount, int luggageCount, String requestedUnitType, Long assignedVehicleId,
+                              Long assignedDriverId, Long quoteId, BigDecimal quotedAmount, String currency,
+                              ServiceStatus status, String observations) {
+            this(clientId, serviceType, tripType, startsAt, endsAt, origin, destination, intermediateStops,
+                    passengerCount, luggageCount, requestedUnitType, assignedVehicleId, assignedDriverId, quoteId,
+                    quotedAmount, currency, status, observations, null, null);
+        }
+    }
     public record ServiceStatusRequest(@NotNull ServiceStatus status) {}
     public record ServiceResponse(Long id, String number, Long clientId, String clientName, String serviceType,
                                   TripType tripType, LocalDateTime startsAt, LocalDateTime endsAt,
