@@ -56,8 +56,9 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { error?: string } | null;
-    throw new Error(body?.error || (response.status === 401 ? 'Email o contraseña incorrectos.' : 'No se pudo completar la solicitud.'));
+    const body = await response.json().catch(() => null) as { error?: string; fields?: Record<string, string> } | null;
+    const fieldDetails = body?.fields ? Object.entries(body.fields).map(([field, message]) => `${field}: ${message}`).join('; ') : '';
+    throw new Error(fieldDetails ? `${body?.error || 'Solicitud inválida'} (${fieldDetails})` : body?.error || (response.status === 401 ? 'Email o contraseña incorrectos.' : 'No se pudo completar la solicitud.'));
   }
   return response.json() as Promise<T>;
 }
