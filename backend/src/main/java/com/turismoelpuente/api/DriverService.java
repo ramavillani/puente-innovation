@@ -46,6 +46,7 @@ public class DriverService {
         checkDni(fields.dni(), id);
         driver.update(fields.fullName(), fields.dni(), fields.phone(), fields.email(), fields.licenseNumber(),
                 fields.licenseCategory(), fields.licenseExpiresAt(), request.active(), fields.observations(), fields.photoData(), actor(actorEmail));
+        if (request.createAppAccess()) createAppAccess(driver, actorEmail);
         audit.record(actorEmail, "UPDATED", "DRIVER", id);
         return response(driver);
     }
@@ -58,11 +59,15 @@ public class DriverService {
     private UserEntity actor(String email) { return users.findByEmailIgnoreCase(email).orElseThrow(); }
     private void createAppAccess(DriverEntity driver, String actorEmail) {
         if (driver.getEmail() == null) throw new IllegalArgumentException("Ingresá el email del conductor para crear su acceso a la app");
+        if (driver.getPortalUser() != null) return;
         String email = driver.getEmail().trim().toLowerCase(Locale.ROOT);
-        if (users.existsByEmailIgnoreCase(email)) throw new IllegalArgumentException("Ya existe un usuario con ese email");
         var driverRole = roles.findByName(RoleName.CONDUCTOR)
                 .orElseThrow(() -> new IllegalStateException("El rol CONDUCTOR no está configurado"));
-        UserEntity account = users.save(new UserEntity(email, passwordEncoder.encode(driver.getDni()),
+        UserEntity account = users.findByEmailIgnoreCase(email).orElse(null);
+        if (account != null && account.getRoles().stream().noneMatch(role -> role.getName() == RoleName.CONDUCTOR)) {
+            throw new IllegalArgumentException("Ya existe un usuario con ese email y no tiene el rol Conductor");
+        }
+        if (account == null) account = users.save(new UserEntity(email, passwordEncoder.encode(driver.getDni()),
                 driver.getFullName(), Set.of(driverRole)));
         driver.setPortalUser(account);
         audit.record(actorEmail, "CREATED", "DRIVER_USER", account.getId());
