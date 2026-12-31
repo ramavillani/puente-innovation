@@ -16,6 +16,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.CascadeType;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -72,6 +77,8 @@ public class QuoteEntity {
     private UserEntity createdBy;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "updated_by_user_id")
     private UserEntity updatedBy;
+    @OneToMany(mappedBy = "quote", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<QuoteTripEntity> trips = new ArrayList<>();
 
     protected QuoteEntity() {}
 
@@ -111,6 +118,7 @@ public class QuoteEntity {
     public QuoteStatus getStatus() { return status; }
     public String getInternalObservations() { return internalObservations; }
     public Long getConvertedServiceId() { return convertedServiceId; }
+    public List<QuoteTripEntity> getTrips() { return trips.stream().sorted(Comparator.comparingInt(QuoteTripEntity::getOrder)).toList(); }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public String getCreatedByName() { return createdBy == null ? null : createdBy.getFullName(); }
@@ -131,4 +139,13 @@ public class QuoteEntity {
 
     public void markExpired() { this.status = QuoteStatus.VENCIDA; this.updatedAt = Instant.now(); }
     public void convertToService(Long serviceId, UserEntity actor) { this.convertedServiceId = serviceId; this.updatedBy = actor; }
+    public void replaceTrips(List<QuoteTripData> rows) {
+        trips.clear();
+        for (int index = 0; index < rows.size(); index++) {
+            QuoteTripData trip = rows.get(index);
+            trips.add(new QuoteTripEntity(this, index + 1, trip.startsAt(), trip.endsAt(), trip.origin().strip(), trip.destination().strip()));
+        }
+        var first = rows.getFirst();
+        startsAt = first.startsAt(); endsAt = first.endsAt(); origin = first.origin().strip(); destination = first.destination().strip();
+    }
 }

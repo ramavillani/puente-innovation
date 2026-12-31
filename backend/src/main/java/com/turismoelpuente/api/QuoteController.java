@@ -15,8 +15,9 @@ import static com.turismoelpuente.api.QuoteDtos.*;
 @PreAuthorize("hasAnyRole('ADMIN', 'OPERADOR')")
 public class QuoteController {
     private final QuoteService quotes;
+    private final QuoteEmailService quoteEmails;
 
-    public QuoteController(QuoteService quotes) { this.quotes = quotes; }
+    public QuoteController(QuoteService quotes, QuoteEmailService quoteEmails) { this.quotes = quotes; this.quoteEmails = quoteEmails; }
 
     @GetMapping
     public List<QuoteResponse> list(@RequestParam(required = false) String search,
@@ -33,6 +34,12 @@ public class QuoteController {
     @PutMapping("/{id}")
     public QuoteResponse update(@PathVariable long id, @Valid @RequestBody QuoteRequest request, Authentication authentication) {
         return quotes.update(id, request, authentication.getName());
+    }
+
+    @PostMapping("/{id}/email")
+    public QuoteEmailResponse sendEmail(@PathVariable long id, @Valid @RequestBody QuoteEmailRequest request) {
+        String recipient = quoteEmails.send(id, request.pdfBase64());
+        return new QuoteEmailResponse("Cotización enviada por email.", recipient);
     }
 
     @PostMapping("/{id}/convert")

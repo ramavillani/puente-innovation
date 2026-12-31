@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, ArrowRight, Bell, BusFront, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Clock3, KeyRound, LayoutDashboard, LogOut, MapPin, MapPinned, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Bell, BusFront, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Clock3, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MapPinned, MessageCircle, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, Driver, getCurrentUser, getToken, listClients, listDrivers, listServices, listUsers, listVehicles, Role, saveToken, ServiceRecord, ServiceStatus, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User, Vehicle } from './auth';
 import { FleetPage } from './FleetPages';
@@ -24,14 +24,17 @@ function Brand() {
   </div>;
 }
 
-function Header({ user, page, reportCategory, onNavigate, onReportCategory, onLogout }: { user: User; page: Page; reportCategory: ReportCategory; onNavigate: (page: Page) => void; onReportCategory: (category: ReportCategory) => void; onLogout: () => void }) {
+function Header({ user, page, reportCategory, notifications, onNavigate, onReportCategory, onLogout }: { user: User; page: Page; reportCategory: ReportCategory; notifications: OperationalNotification[]; onNavigate: (page: Page) => void; onReportCategory: (category: ReportCategory) => void; onLogout: () => void }) {
   const canManageClients = user.roles.some(role => role === 'ADMIN' || role === 'OPERADOR');
   const isAdmin = user.roles.includes('ADMIN');
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [contactAlert, setContactAlert] = useState<OperationalNotification | null>(null);
   const [reportMenuPosition, setReportMenuPosition] = useState({ top: 0, left: 0 });
   const accountRef = useRef<HTMLDivElement>(null);
   const reportMenuRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
     function onPointerDown(event: PointerEvent) {
@@ -58,6 +61,16 @@ function Header({ user, page, reportCategory, onNavigate, onReportCategory, onLo
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [reportsOpen]);
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !notificationsRef.current?.contains(event.target)) { setNotificationsOpen(false); setContactAlert(null); }
+    }
+    function onKeyDown(event: KeyboardEvent) { if (event.key === 'Escape') { setNotificationsOpen(false); setContactAlert(null); } }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('pointerdown', onPointerDown); document.removeEventListener('keydown', onKeyDown); };
+  }, [notificationsOpen]);
   return <header className="app-header">
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
@@ -77,6 +90,21 @@ function Header({ user, page, reportCategory, onNavigate, onReportCategory, onLo
         {reportsOpen && <div className="report-nav-menu" role="menu" style={{ top: reportMenuPosition.top, left: reportMenuPosition.left }} aria-label="Categorías de reportes">{reportCategoryItems.map(({ id, name, icon: Icon }) => <button key={id} type="button" role="menuitem" className={page === 'reportes' && reportCategory === id ? 'selected' : ''} onClick={() => { setReportsOpen(false); onReportCategory(id); }}><Icon size={15} /><span>{name}</span></button>)}</div>}
       </div>}
     </nav>
+    <div className="header-right">
+    <div className="header-notifications" ref={notificationsRef}>
+      <button className={notificationsOpen ? 'notification-trigger open' : 'notification-trigger'} type="button" aria-label={`Notificaciones${notifications.length ? `, ${notifications.length} pendientes` : ''}`} aria-haspopup="dialog" aria-expanded={notificationsOpen} onClick={() => { setMenuOpen(false); setContactAlert(null); setNotificationsOpen(open => !open); }}>
+        <Bell size={18} aria-hidden="true" />{notifications.length > 0 && <span className="notification-badge">{notifications.length > 99 ? '99+' : notifications.length}</span>}
+      </button>
+      {notificationsOpen && <section className="notification-popover" role="dialog" aria-label="Notificaciones operativas">
+        <header><div><strong>Notificaciones</strong><small>{notifications.length ? `${notifications.length} requieren atención` : 'No hay alertas pendientes'}</small></div><button type="button" className="notification-close" aria-label="Cerrar notificaciones" onClick={() => { setNotificationsOpen(false); setContactAlert(null); }}><X size={15} /></button></header>
+        {notifications.length === 0 ? <div className="notification-empty"><CheckCircle2 size={20} /><span>Todo en orden por ahora.</span></div> : <div className="notification-list">{notifications.slice(0, 10).map(alert => <button key={alert.id} type="button" className={`notification-item ${alert.kind}`} onClick={() => {
+          if (alert.id.startsWith('driver-')) setContactAlert(alert);
+          else { setNotificationsOpen(false); onNavigate(alert.id.startsWith('vehicle-') ? 'flota' : 'servicios'); }
+        }}><span className="notification-item-icon">{alert.kind === 'critical' ? <AlertTriangle size={15} /> : <Clock3 size={15} />}</span><span><strong>{alert.title}</strong><small>{alert.detail}</small></span><ChevronRight size={14} /></button>)}</div>}
+        {notifications.length > 10 && <p className="notification-more">Mostrando 10 de {notifications.length} alertas.</p>}
+        {contactAlert && <div className="notification-contact"><button type="button" className="notification-contact-back" onClick={() => setContactAlert(null)}>← Todas las notificaciones</button><strong>{contactAlert.title}</strong><small>{contactAlert.detail}</small><p>Elegí cómo avisarle al conductor:</p><div>{contactAlert.driverEmail && <a href={`mailto:${contactAlert.driverEmail}?subject=${encodeURIComponent('Aviso de vencimiento de licencia')}&body=${encodeURIComponent(`Hola, te recordamos que ${contactAlert.detail.toLowerCase()}. Por favor, compartinos la documentación renovada. Gracias.`)}`}><Mail size={14} /> Email</a>}{contactAlert.driverPhone && <a href={`https://wa.me/${(() => { const digits = contactAlert.driverPhone!.replace(/\D/g, '').replace(/^0/, '').replace(/^15/, ''); return digits.startsWith('54') ? digits : `54${digits}`; })()}?text=${encodeURIComponent(`Hola, ${contactAlert.detail.toLowerCase()}. Cuando puedas, por favor compartinos la licencia renovada. Gracias.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>}</div>{!contactAlert.driverEmail && !contactAlert.driverPhone && <small>No hay email ni teléfono cargados para este conductor.</small>}</div>}
+      </section>}
+    </div>
     <div className="account-actions" ref={accountRef}>
       <button className={menuOpen ? 'account-trigger open' : 'account-trigger'} type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
         <span className="avatar">{user.fullName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
@@ -91,6 +119,7 @@ function Header({ user, page, reportCategory, onNavigate, onReportCategory, onLo
         <button className="account-menu-logout" role="menuitem" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={16} /><span>Cerrar sesión</span></button>
       </div>}
     </div>
+    </div>
   </header>;
 }
 
@@ -100,7 +129,34 @@ function dashboardDayOffset(day: string) { const date = new Date(`${day}T00:00:0
 function dashboardStatus(status: ServiceStatus) {
   return ({ PENDIENTE_ASIGNACION: 'Pendiente de asignación', PROGRAMADO: 'Programado', CONFIRMADO: 'Confirmado', EN_CURSO: 'En curso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado' } as Record<ServiceStatus, string>)[status];
 }
-function HomePage({ user, onOpenServices, onNavigate }: { user: User; onOpenServices: (date: string, status?: ServiceStatus) => void; onNavigate: (page: Page) => void }) {
+type OperationalNotification = { id: string; title: string; detail: string; date: string; kind: 'critical' | 'warning'; driverEmail?: string | null; driverPhone?: string | null };
+function buildOperationalNotifications(services: ServiceRecord[], vehicles: Vehicle[], drivers: Driver[], today: string): OperationalNotification[] {
+  const todayDate = new Date(`${today}T00:00:00`);
+  const remainingDays = (value: string) => Math.ceil((new Date(`${value}T00:00:00`).getTime() - todayDate.getTime()) / 86_400_000);
+  const expiryDetail = (label: string, value: string) => {
+    const days = remainingDays(value);
+    return days < 0 ? `${label} vencida el ${value}` : days === 0 ? `${label} vence hoy` : `${label} vence en ${days} días`;
+  };
+  return [
+    ...services.filter(service => service.status !== 'CANCELADO' && (!service.assignedVehicleId || !service.assignedDriverId)).map(service => ({
+      id: `service-${service.id}`, title: `${service.number} · ${service.clientName}`,
+      detail: [!service.assignedVehicleId && 'Falta asignar vehículo', !service.assignedDriverId && 'Falta asignar conductor'].filter(Boolean).join(' · '),
+      date: service.startsAt.slice(11, 16), kind: 'critical' as const,
+    })),
+    ...vehicles.filter(vehicle => vehicle.documentationExpiresAt && remainingDays(vehicle.documentationExpiresAt) <= 30).map(vehicle => ({
+      id: `vehicle-${vehicle.id}`, title: 'Vencimiento de documentación',
+      detail: `${vehicle.registration} · ${expiryDetail('Documentación', vehicle.documentationExpiresAt!)}`,
+      date: vehicle.documentationExpiresAt!, kind: (remainingDays(vehicle.documentationExpiresAt!) < 0 ? 'critical' : 'warning') as 'critical' | 'warning',
+    })),
+    ...drivers.filter(driver => driver.licenseExpiresAt && remainingDays(driver.licenseExpiresAt) <= 30).map(driver => ({
+      id: `driver-${driver.id}`, title: 'Vencimiento de licencia',
+      detail: `Licencia de ${driver.fullName} ${remainingDays(driver.licenseExpiresAt!) < 0 ? `venció el ${driver.licenseExpiresAt}` : remainingDays(driver.licenseExpiresAt!) === 0 ? 'vence hoy' : `vence en ${remainingDays(driver.licenseExpiresAt!)} días`}`,
+      date: driver.licenseExpiresAt!, kind: (remainingDays(driver.licenseExpiresAt!) < 0 ? 'critical' : 'warning') as 'critical' | 'warning',
+      driverEmail: driver.email, driverPhone: driver.phone,
+    })),
+  ].sort((first, second) => first.date.localeCompare(second.date));
+}
+function HomePage({ user, notifications, onOpenServices, onNavigate }: { user: User; notifications: OperationalNotification[]; onOpenServices: (date: string, status?: ServiceStatus) => void; onNavigate: (page: Page) => void }) {
   const token = getToken() ?? '';
   const [today] = useState(() => dashboardDateKey(new Date()));
   const [agendaDate, setAgendaDate] = useState(today);
@@ -126,18 +182,8 @@ function HomePage({ user, onOpenServices, onNavigate }: { user: User; onOpenServ
     { label: 'Finalizados', status: 'FINALIZADO', count: todayServices.filter(service => service.status === 'FINALIZADO').length, icon: Check, tone: 'green' },
     { label: 'Pendientes de asignación', status: 'PENDIENTE_ASIGNACION', count: todayServices.filter(service => service.status === 'PENDIENTE_ASIGNACION').length, icon: CircleAlert, tone: 'red' },
   ];
+  const upcomingAlerts = notifications;
   const todayDate = new Date(`${today}T00:00:00`);
-  const upcomingAlerts = [
-    ...todayServices.filter(service => service.status !== 'CANCELADO' && (!service.assignedVehicleId || !service.assignedDriverId)).map(service => ({ id: `service-${service.id}`, title: `${service.number} · ${service.clientName}`, detail: [!service.assignedVehicleId && 'Falta asignar vehículo', !service.assignedDriverId && 'Falta asignar conductor'].filter(Boolean).join(' · '), date: service.startsAt.slice(11, 16), kind: 'critical' as const })),
-    ...vehicles.filter(vehicle => vehicle.documentationExpiresAt).map(vehicle => {
-      const expiry = new Date(`${vehicle.documentationExpiresAt}T00:00:00`); const days = Math.ceil((expiry.getTime() - todayDate.getTime()) / 86_400_000);
-      return { id: `vehicle-${vehicle.id}`, title: `Documentación · ${vehicle.registration}`, detail: days < 0 ? `Vencida el ${vehicle.documentationExpiresAt}` : days === 0 ? 'Vence hoy' : `Vence en ${days} días`, date: vehicle.documentationExpiresAt!, kind: (days < 0 ? 'critical' : 'warning') as 'critical' | 'warning', visible: days <= 30 };
-    }).filter(alert => alert.visible).map(({ visible: _visible, ...alert }) => alert),
-    ...drivers.filter(driver => driver.licenseExpiresAt).map(driver => {
-      const expiry = new Date(`${driver.licenseExpiresAt}T00:00:00`); const days = Math.ceil((expiry.getTime() - todayDate.getTime()) / 86_400_000);
-      return { id: `driver-${driver.id}`, title: `Licencia · ${driver.fullName}`, detail: days < 0 ? `Vencida el ${driver.licenseExpiresAt}` : days === 0 ? 'Vence hoy' : `Vence en ${days} días`, date: driver.licenseExpiresAt!, kind: (days < 0 ? 'critical' : 'warning') as 'critical' | 'warning', visible: days <= 30 };
-    }).filter(alert => alert.visible).map(({ visible: _visible, ...alert }) => alert),
-  ];
   const orderedAgenda = [...agendaServices].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const greeting = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
   const displayDate = dashboardDateLabel(new Date(`${agendaDate}T00:00:00`));
@@ -159,7 +205,7 @@ function HomePage({ user, onOpenServices, onNavigate }: { user: User; onOpenServ
         <button type="button" className="dashboard-all-services" onClick={() => onOpenServices(agendaDate)}>Ver todos los servicios <ArrowRight size={14} /></button>
       </section>
       <section className="dashboard-section dashboard-alerts" id="dashboard-alerts"><header className="dashboard-section-head"><div><div className="eyebrow">CENTRO DE ALERTAS</div><h2>Requieren atención</h2></div><span className="dashboard-alert-count">{upcomingAlerts.length}</span></header>
-        {loading ? <div className="dashboard-loading">Revisando alertas…</div> : upcomingAlerts.length === 0 ? <div className="dashboard-empty dashboard-no-alerts"><CheckCircle2 size={23} /><strong>Todo en orden</strong><span>No hay asignaciones incompletas ni vencimientos próximos detectados.</span></div> : <div className="dashboard-alert-list">{upcomingAlerts.map(alert => <button key={alert.id} type="button" className={`dashboard-alert ${alert.kind}`} onClick={() => alert.id.startsWith('service-') ? onOpenServices(today, 'PENDIENTE_ASIGNACION') : onNavigate(alert.id.startsWith('vehicle-') ? 'flota' : 'servicios')}><span className="dashboard-alert-icon">{alert.kind === 'critical' ? <AlertTriangle size={16} /> : <Clock3 size={16} />}</span><span><strong>{alert.title}</strong><small>{alert.detail}</small></span><ArrowRight size={14} /></button>)}</div>}
+        {loading ? <div className="dashboard-loading">Revisando alertas…</div> : upcomingAlerts.length === 0 ? <div className="dashboard-empty dashboard-no-alerts"><CheckCircle2 size={23} /><strong>Todo en orden</strong><span>No hay asignaciones incompletas ni vencimientos próximos detectados.</span></div> : <div className="dashboard-alert-list">{upcomingAlerts.map(alert => <button key={alert.id} type="button" className={`dashboard-alert ${alert.kind}`} onClick={() => alert.id.startsWith('service-') ? onOpenServices(today, 'PENDIENTE_ASIGNACION') : onNavigate('flota')}><span className="dashboard-alert-icon">{alert.kind === 'critical' ? <AlertTriangle size={16} /> : <Clock3 size={16} />}</span><span><strong>{alert.title}</strong><small>{alert.detail}</small></span><ArrowRight size={14} /></button>)}</div>}
       </section>
     </div>
     <section className="dashboard-section dashboard-quick"><header className="dashboard-section-head"><div><div className="eyebrow">ACCESOS RÁPIDOS</div><h2>Ir a</h2></div></header><div className="dashboard-quick-grid">{[{ page: 'servicios' as Page, icon: CalendarDays, label: 'Servicios', detail: 'Abrir agenda operativa' }, { page: 'cotizaciones' as Page, icon: ClipboardList, label: 'Cotizaciones', detail: 'Ver solicitudes y presupuestos' }, { page: 'flota' as Page, icon: BusFront, label: 'Flota', detail: 'Vehículos y conductores' }, { page: 'clientes' as Page, icon: Users, label: 'Clientes', detail: 'Buscar o administrar clientes' }].map(item => { const Icon = item.icon; return <button key={item.page} onClick={() => item.page === 'servicios' ? onOpenServices(today) : onNavigate(item.page)}><Icon size={17} /><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowRight size={14} /></button>; })}</div></section>
@@ -378,9 +424,25 @@ function UsersPage({ currentUser }: { currentUser: User }) {
 }
 
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const token = getToken() ?? '';
   const [page, setPage] = useState<Page>('inicio');
   const [reportCategory, setReportCategory] = useState<ReportCategory>('resumen');
   const [serviceJump, setServiceJump] = useState<{ date: string; status?: ServiceStatus } | null>(null);
+  const [notifications, setNotifications] = useState<OperationalNotification[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const canView = user.roles.some(role => role === 'ADMIN' || role === 'OPERADOR');
+    if (!canView) { setNotifications([]); return; }
+    const refreshNotifications = () => {
+      const today = dashboardDateKey(new Date());
+      Promise.all([listServices(token, today, today), listVehicles(token), listDrivers(token)])
+        .then(([services, vehicles, drivers]) => { if (!cancelled) setNotifications(buildOperationalNotifications(services, vehicles, drivers, today)); })
+        .catch(() => { if (!cancelled) setNotifications([]); });
+    };
+    refreshNotifications();
+    const timer = window.setInterval(refreshNotifications, 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [token, user.roles]);
   function navigate(nextPage: Page) { setServiceJump(null); setPage(nextPage); }
   function openServices(date: string, status?: ServiceStatus) { setServiceJump({ date, status }); setPage('servicios'); }
   function openReportCategory(category: ReportCategory) { setReportCategory(category); navigate('reportes'); }
@@ -391,9 +453,9 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
           : page === 'reportes' ? <ReportsPage initialCategory={reportCategory} />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
-        : <HomePage user={user} onOpenServices={openServices} onNavigate={navigate} />;
+        : <HomePage user={user} notifications={notifications} onOpenServices={openServices} onNavigate={navigate} />;
   return <div className="app-shell">
-    <Header user={user} page={page} reportCategory={reportCategory} onNavigate={navigate} onReportCategory={openReportCategory} onLogout={onLogout} />
+    <Header user={user} page={page} reportCategory={reportCategory} notifications={notifications} onNavigate={navigate} onReportCategory={openReportCategory} onLogout={onLogout} />
     <main className="content">{content}</main>
   </div>;
 }

@@ -19,6 +19,8 @@ public class ApiExceptionHandler {
     ResponseEntity<?> conflict(IllegalArgumentException ex) { return error(HttpStatus.CONFLICT, ex.getMessage()); }
     @ExceptionHandler(EntityNotFoundException.class)
     ResponseEntity<?> notFound(EntityNotFoundException ex) { return error(HttpStatus.NOT_FOUND, ex.getMessage()); }
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<?> unavailable(IllegalStateException ex) { return error(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage()); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> validation(MethodArgumentNotValidException ex) {
         var fields = ex.getBindingResult().getFieldErrors().stream().collect(java.util.stream.Collectors.toMap(

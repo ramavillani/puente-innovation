@@ -35,15 +35,17 @@ export type ServiceRecord = {
 export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'quoteNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 export type QuoteSource = 'LLAMADA' | 'WHATSAPP' | 'EMAIL' | 'FORMULARIO_WEB' | 'CARGA_MANUAL';
 export type QuoteStatus = 'NUEVA' | 'EN_ANALISIS' | 'PRESUPUESTADA' | 'ENVIADA' | 'ACEPTADA' | 'RECHAZADA' | 'VENCIDA';
+export type QuoteTrip = { order: number; startsAt: string; endsAt: string; origin: string; destination: string };
+export type QuoteTripInput = Omit<QuoteTrip, 'order'>;
 export type QuoteRecord = {
   id: number; number: string; clientId: number; clientName: string; source: QuoteSource; serviceType: string;
   tripType: TripType; startsAt: string; endsAt: string; origin: string; destination: string; intermediateStops: string | null;
   passengerCount: number; luggageCount: number; requestedUnitType: string | null; quotedAmount: number | null; currency: string;
   commercialTerms: string | null; validUntil: string | null; status: QuoteStatus; internalObservations: string | null;
   convertedServiceId: number | null; convertedServiceNumber: string | null;
-  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+  createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null; trips: QuoteTrip[];
 };
-export type QuoteInput = Omit<QuoteRecord, 'id' | 'number' | 'clientName' | 'convertedServiceId' | 'convertedServiceNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type QuoteInput = Omit<QuoteRecord, 'id' | 'number' | 'clientName' | 'convertedServiceId' | 'convertedServiceNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy' | 'trips'> & { trips: QuoteTripInput[] };
 
 const TOKEN_KEY = 'puente.accessToken';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
@@ -105,5 +107,6 @@ export const listQuotes = (token: string, search = '', status = '') => {
 export const createQuote = (token: string, data: QuoteInput) => request<QuoteRecord>('/quotes', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateQuote = (token: string, id: number, data: QuoteInput) => request<QuoteRecord>(`/quotes/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const convertQuote = (token: string, id: number) => request<QuoteRecord>(`/quotes/${id}/convert`, { method: 'POST' }, token);
+export const sendQuoteEmail = (token: string, id: number, pdfBase64: string) => request<{ message: string; recipient: string }>(`/quotes/${id}/email`, { method: 'POST', body: JSON.stringify({ pdfBase64 }) }, token);
 export const saveToken = (token: string) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);

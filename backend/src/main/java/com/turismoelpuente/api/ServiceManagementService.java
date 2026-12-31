@@ -73,6 +73,11 @@ public class ServiceManagementService {
         audit.record(actorEmail, "CREATED", "SERVICE", service.getId());
         return response(service);
     }
+    public void linkToQuote(long serviceId, QuoteEntity quote, String actorEmail) {
+        ServiceEntity service = services.findById(serviceId).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
+        service.linkQuote(quote);
+        audit.record(actorEmail, "LINKED_TO_QUOTE", "SERVICE", serviceId);
+    }
     public ServiceResponse update(long id, ServiceRequest request, String actorEmail) {
         validateTimes(request.startsAt(), request.endsAt());
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));

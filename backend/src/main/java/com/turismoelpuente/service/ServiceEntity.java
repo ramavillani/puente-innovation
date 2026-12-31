@@ -102,6 +102,7 @@ public class ServiceEntity {
     public VehicleEntity getAssignedVehicle() { return assignedVehicle; }
     public DriverEntity getAssignedDriver() { return assignedDriver; }
     public QuoteEntity getQuote() { return quote; }
+    public void linkQuote(QuoteEntity quote) { this.quote = quote; }
     public BigDecimal getQuotedAmount() { return quotedAmount; }
     public String getCurrency() { return currency; }
     public ServiceStatus getStatus() { return status; }

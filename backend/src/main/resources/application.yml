@@ -5,6 +5,14 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/puente}
     username: ${DATABASE_USERNAME:puente}
     password: ${DATABASE_PASSWORD:puente_dev}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:true}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -12,6 +20,8 @@ spring:
   flyway:
     enabled: true
 app:
+  mail:
+    from: ${MAIL_FROM:ramiro@libreag.com}
   security:
     jwt:
       secret: ${JWT_SECRET}
