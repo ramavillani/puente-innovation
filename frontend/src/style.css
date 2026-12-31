@@ -246,7 +246,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .row-actions button[data-tooltip] { position: relative; }
 .row-actions button[data-tooltip]::after { content: attr(data-tooltip); position: absolute; z-index: 30; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 2px); padding: 5px 8px; border-radius: 5px; color: #fff; background: #10283d; font-size: 11px; font-weight: 650; line-height: 1.2; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 55ms ease, transform 55ms ease, visibility 0s linear 55ms; }
 .row-actions button[data-tooltip]::before { content: ""; position: absolute; z-index: 31; left: 50%; bottom: calc(100% + 2px); width: 6px; height: 6px; transform: translate(-50%, 2px) rotate(45deg); background: #10283d; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 55ms ease, transform 55ms ease, visibility 0s linear 55ms; }
-.row-actions button[data-tooltip]:hover::after, .row-actions button[data-tooltip]:focus-visible::after, .row-actions button[data-tooltip]:hover::before, .row-actions button[data-tooltip]:focus-visible::before { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.row-actions button[data-tooltip]:hover::after, .row-actions button[data-tooltip]:focus-visible::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.row-actions button[data-tooltip]:hover::before, .row-actions button[data-tooltip]:focus-visible::before { opacity: 1; visibility: visible; transform: translate(-50%, 0) rotate(45deg); transition-delay: 0s; }
 .table-empty { min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; padding: 28px; color: #8995a0; text-align: center; }
 .table-empty svg { margin-bottom: 3px; color: var(--red); }
 .table-empty strong { color: #253a4e; font-size: 12px; }
