@@ -45,6 +45,7 @@ public class DriverMonthlySettlementEntity {
     public void setStatus(SettlementStatus next, UserEntity actor) {
         if (status == SettlementStatus.BORRADOR && next == SettlementStatus.APROBADA) approvedAt = Instant.now();
         else if (status == SettlementStatus.APROBADA && next == SettlementStatus.PAGADA) paidAt = Instant.now();
+        else if (status == SettlementStatus.APROBADA && next == SettlementStatus.BORRADOR) approvedAt = null;
         else throw new IllegalArgumentException("La liquidación debe pasar de borrador a aprobada y luego a pagada");
         status = next; updatedBy = actor;
     }

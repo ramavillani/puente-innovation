@@ -104,7 +104,12 @@ public class DriverSettlementService {
     public SettlementResponse setStatus(long id, SettlementStatus status, String actorEmail) {
         DriverMonthlySettlementEntity settlement = settlements.findById(id).orElseThrow(() -> new EntityNotFoundException("Liquidación no encontrada"));
         settlement.setStatus(status, actor(actorEmail));
-        audit.record(actorEmail, status == SettlementStatus.APROBADA ? "APPROVED" : "PAID", "DRIVER_SETTLEMENT", id);
+        String action = switch (status) {
+            case BORRADOR -> "REOPENED";
+            case APROBADA -> "APPROVED";
+            case PAGADA -> "PAID";
+        };
+        audit.record(actorEmail, action, "DRIVER_SETTLEMENT", id);
         DriverPayRateEntity rate = rates.findTopByDriver_IdAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(
                 settlement.getDriver().getId(), settlement.getMonthStart()).orElse(null);
         return response(settlement, rate == null ? null : rate.getEffectiveFrom());

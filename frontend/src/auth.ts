@@ -110,7 +110,7 @@ export const setServiceStatus = (token: string, id: number, status: ServiceStatu
 export const listDriverSettlements = (token: string, month: string) => request<DriverSettlement[]>(`/settlements?month=${encodeURIComponent(month)}`, {}, token);
 export const saveDriverPayRate = (token: string, driverId: number, data: { effectiveFrom: string; hourlyRate: number; monthlyFixedAmount: number; currency: string }) => request<{ message: string }>(`/settlements/rates/${driverId}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const calculateDriverSettlement = (token: string, driverId: number, month: string) => request<DriverSettlement>(`/settlements/${driverId}/calculate?month=${encodeURIComponent(month)}`, { method: 'POST' }, token);
-export const setDriverSettlementStatus = (token: string, id: number, status: Exclude<SettlementStatus, 'BORRADOR'>) => request<DriverSettlement>(`/settlements/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
+export const setDriverSettlementStatus = (token: string, id: number, status: SettlementStatus) => request<DriverSettlement>(`/settlements/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
 export const listQuotes = (token: string, search = '', status = '') => {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
