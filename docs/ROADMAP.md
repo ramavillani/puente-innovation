@@ -49,3 +49,18 @@ La primera etapa puede mostrar importes cotizados por mes, cliente y tipo de veh
 - Costos de mantenimiento asociados a cada vehículo.
 
 La cantidad de servicios, las horas programadas y el vencimiento documental ya se pueden consultar con los datos actuales.
+
+# To-do futuro: configuración de correo SMTP
+
+**Estado:** pendiente de confirmar proveedor, credenciales y disponibilidad de SMTP saliente en el hosting.
+
+## Para retomar el envío SMTP de cotizaciones
+
+1. Confirmar qué cuenta y proveedor se usarán como remitente (por ejemplo, la casilla de cPanel de Libreag).
+2. Obtener desde el proveedor el host, puerto, usuario, contraseña y modo de cifrado (SSL/TLS o STARTTLS).
+3. Confirmar que el plan de hosting permita conexiones SMTP salientes desde Railway. En Railway Trial, los puertos SMTP salientes están restringidos; no alcanza con cambiar de puerto o contraseña.
+4. Cargar las credenciales como variables privadas en Railway, sin guardarlas en el repositorio ni compartirlas por chat.
+5. Probar el envío manual de una cotización con PDF y revisar entrega, remitente, errores y tiempos de respuesta.
+6. Documentar la configuración final y retirar las variables del proveedor que ya no se utilice.
+
+Mientras SMTP no esté disponible, la aplicación puede enviar mediante Gmail API por HTTPS cuando estén configuradas las credenciales OAuth de la cuenta remitente.
