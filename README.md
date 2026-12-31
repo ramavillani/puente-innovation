@@ -78,8 +78,9 @@ El guardado de una cotización no envía correos. El operador debe usar el botó
 - `MAIL_HOST`: host SMTP del proveedor de prueba o de la empresa.
 - `MAIL_PORT`: `587` con STARTTLS o `465` con SSL/TLS implícito, según el proveedor.
 - `MAIL_USERNAME` y `MAIL_PASSWORD`: credenciales SMTP (guardar en Railway, nunca en el repositorio).
-- `MAIL_FROM`: dirección autorizada para enviar; provisionalmente `ramiro@libreag.com`.
+- `MAIL_FROM`: dirección autorizada para enviar. Para Gmail API, usar la cuenta autorizada, por ejemplo `ramirovilani96@gmail.com`.
 - `MAIL_SMTP_AUTH=true`. Para cPanel con puerto `465`, usar `MAIL_SMTP_SSL=true` y `MAIL_SMTP_STARTTLS=false`. Para puerto `587`, usar `MAIL_SMTP_SSL=false` y `MAIL_SMTP_STARTTLS=true`.
+- En Railway Trial, usar Gmail API por HTTPS: configurar `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET`, `GMAIL_OAUTH_REFRESH_TOKEN` y `MAIL_FROM` con la cuenta de Gmail autorizada. Si están presentes las tres credenciales OAuth, se usa Gmail API en lugar de SMTP. La cuenta OAuth debe tener habilitada Gmail API y autorizar el alcance `https://www.googleapis.com/auth/gmail.send`.
 
 Si el SMTP no está configurado o el cliente no tiene email, no se manda nada y la pantalla informa el motivo. Después se puede volver a usar **Enviar** desde el listado.
 
