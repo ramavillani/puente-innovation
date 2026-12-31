@@ -76,10 +76,10 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 El guardado de una cotización no envía correos. El operador debe usar el botón **Enviar** de la fila; entonces se prepara el PDF actual, se envía al email del cliente y el estado pasa a **Enviada**. Para habilitarlo, configurar en las variables del backend:
 
 - `MAIL_HOST`: host SMTP del proveedor de prueba o de la empresa.
-- `MAIL_PORT`: normalmente `587` para SMTP con STARTTLS.
+- `MAIL_PORT`: `587` con STARTTLS o `465` con SSL/TLS implícito, según el proveedor.
 - `MAIL_USERNAME` y `MAIL_PASSWORD`: credenciales SMTP (guardar en Railway, nunca en el repositorio).
 - `MAIL_FROM`: dirección autorizada para enviar; provisionalmente `ramiro@libreag.com`.
-- `MAIL_SMTP_AUTH=true` y `MAIL_SMTP_STARTTLS=true`.
+- `MAIL_SMTP_AUTH=true`. Para cPanel con puerto `465`, usar `MAIL_SMTP_SSL=true` y `MAIL_SMTP_STARTTLS=false`. Para puerto `587`, usar `MAIL_SMTP_SSL=false` y `MAIL_SMTP_STARTTLS=true`.
 
 Si el SMTP no está configurado o el cliente no tiene email, no se manda nada y la pantalla informa el motivo. Después se puede volver a usar **Enviar** desde el listado.
 

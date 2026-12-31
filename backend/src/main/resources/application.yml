@@ -13,6 +13,7 @@ spring:
     properties:
       mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
       mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:true}
+      mail.smtp.ssl.enable: ${MAIL_SMTP_SSL:false}
   jpa:
     hibernate:
       ddl-auto: validate
