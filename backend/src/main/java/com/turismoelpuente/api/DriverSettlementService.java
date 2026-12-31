@@ -49,20 +49,16 @@ public class DriverSettlementService {
         LocalDate monthStart = month.atDay(1);
         List<SettlementResponse> result = new ArrayList<>();
         for (DriverEntity driver : drivers.findAll(Sort.by("fullName"))) {
-            DriverMonthlySettlementEntity saved = settlements.findByDriver_IdAndMonthStart(driver.getId(), monthStart).orElse(null);
             DriverPayRateEntity rate = rates.findTopByDriver_IdAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(driver.getId(), monthStart).orElse(null);
-            if (saved != null) result.add(response(saved, rate == null ? null : rate.getEffectiveFrom()));
-            else {
-                WorkSummary work = workFor(driver.getId(), month);
-                BigDecimal hourly = rate == null ? null : rate.getHourlyRate();
-                BigDecimal fixed = rate == null ? null : rate.getMonthlyFixedAmount();
-                String currency = rate == null ? "ARS" : rate.getCurrency();
-                BigDecimal hourlySubtotal = rate == null ? null : work.hours().multiply(hourly).setScale(2, RoundingMode.HALF_UP);
-                BigDecimal total = rate == null ? null : hourlySubtotal.add(fixed).setScale(2, RoundingMode.HALF_UP);
-                result.add(new SettlementResponse(null, driver.getId(), driver.getFullName(), driver.getDni(), monthStart,
-                        rate == null ? null : rate.getEffectiveFrom(), hourly, fixed, work.hours(), hourlySubtotal, total,
-                        currency, work.serviceCount(), null, null, null, rate != null));
-            }
+            WorkSummary work = workFor(driver.getId(), month);
+            BigDecimal hourly = rate == null ? null : rate.getHourlyRate();
+            BigDecimal fixed = rate == null ? null : rate.getMonthlyFixedAmount();
+            String currency = rate == null ? "ARS" : rate.getCurrency();
+            BigDecimal hourlySubtotal = rate == null ? null : work.hours().multiply(hourly).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal total = rate == null ? null : hourlySubtotal.add(fixed).setScale(2, RoundingMode.HALF_UP);
+            result.add(new SettlementResponse(null, driver.getId(), driver.getFullName(), driver.getDni(), monthStart,
+                    rate == null ? null : rate.getEffectiveFrom(), hourly, fixed, work.hours(), hourlySubtotal, total,
+                    currency, work.serviceCount(), null, null, null, rate != null));
         }
         return result;
     }
