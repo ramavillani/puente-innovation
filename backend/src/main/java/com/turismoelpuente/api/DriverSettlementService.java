@@ -113,15 +113,19 @@ public class DriverSettlementService {
     private WorkSummary workFor(long driverId, YearMonth month) {
         LocalDateTime monthStart = month.atDay(1).atStartOfDay();
         LocalDateTime monthEnd = month.plusMonths(1).atDay(1).atStartOfDay();
-        long workedSeconds = 0; int serviceCount = 0;
+        BigDecimal payableHours = BigDecimal.ZERO; int serviceCount = 0;
         for (ServiceEntity service : services.completedActualServicesForDriver(driverId, monthStart, monthEnd)) {
             LocalDateTime start = service.getActualStartsAt().isBefore(monthStart) ? monthStart : service.getActualStartsAt();
             LocalDateTime end = service.getActualEndsAt().isAfter(monthEnd) ? monthEnd : service.getActualEndsAt();
             long seconds = Math.max(0, Duration.between(start, end).getSeconds());
-            if (seconds > 0) { workedSeconds += seconds; serviceCount++; }
+            if (seconds > 0) {
+                // La fracción se redondea por viaje, no después de sumar la jornada.
+                long roundedTripHours = (seconds + 3599) / 3600;
+                payableHours = payableHours.add(BigDecimal.valueOf(roundedTripHours));
+                serviceCount++;
+            }
         }
-        BigDecimal hours = BigDecimal.valueOf(workedSeconds).divide(BigDecimal.valueOf(3600), 2, RoundingMode.HALF_UP);
-        return new WorkSummary(hours, serviceCount);
+        return new WorkSummary(payableHours, serviceCount);
     }
 
     private static SettlementResponse response(DriverMonthlySettlementEntity settlement, LocalDate rateEffectiveFrom) {
