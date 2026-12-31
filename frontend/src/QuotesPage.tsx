@@ -46,13 +46,19 @@ async function createQuotePdf(quote: QuoteRecord) {
     const response = await fetch(`${window.location.origin}/tep-logo.png`);
     if (response.ok) {
       const blob = await response.blob();
-      const logo = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('No se pudo leer el logo.'));
-        reader.onerror = () => reject(new Error('No se pudo leer el logo.'));
-        reader.readAsDataURL(blob);
-      });
-      pdf.addImage(logo, 'PNG', left + 2, 12, 16, 8);
+      const image = await createImageBitmap(blob);
+      const imageWidth = Math.min(480, image.width);
+      const imageHeight = Math.round(image.height * imageWidth / image.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = imageWidth;
+      canvas.height = imageHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No se pudo preparar el logo.');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, imageWidth, imageHeight);
+      context.drawImage(image, 0, 0, imageWidth, imageHeight);
+      image.close();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.82), 'JPEG', left + 2, 12, 16, 8);
     }
   } catch { /* El PDF sigue siendo utilizable si no se puede cargar el logo. */ }
 
