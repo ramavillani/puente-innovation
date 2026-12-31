@@ -50,6 +50,17 @@ La primera etapa puede mostrar importes cotizados por mes, cliente y tipo de veh
 
 La cantidad de servicios, las horas programadas y el vencimiento documental ya se pueden consultar con los datos actuales.
 
+# To-do futuro: registro de incidencias
+
+**Estado:** fuera del alcance actual; implementar en una etapa futura.
+
+## Alcance previsto
+
+- Registrar cada incidencia con fecha, servicio relacionado y, cuando corresponda, vehículo o conductor.
+- Clasificarla por tipo y gravedad, agregar descripción y estado de seguimiento.
+- Consultar el historial y usar esos registros para los reportes de incidencias.
+- Mostrar estados vacíos en Reportes hasta que exista información registrada; no inventar estadísticas.
+
 # To-do futuro: configuración de correo SMTP
 
 **Estado:** pendiente de confirmar proveedor, credenciales y disponibilidad de SMTP saliente en el hosting.
