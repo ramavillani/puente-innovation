@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Client, Driver, getToken, listClients, listDrivers, listQuotes, listServices, listVehicles, QuoteRecord, ServiceRecord, Vehicle } from './auth';
 
 type PeriodMode = 'mes' | 'semana' | 'rango';
-type Category = 'resumen' | 'operativos' | 'flota' | 'comercial' | 'economicos' | 'conductores' | 'incidencias';
+export type ReportCategory = 'resumen' | 'operativos' | 'flota' | 'comercial' | 'economicos' | 'conductores' | 'incidencias';
+type Category = ReportCategory;
 type TableColumn<T> = { key: string; label: string; value: (row: T) => string | number };
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const fromKey = (key: string) => new Date(`${key}T00:00:00`);
@@ -11,7 +12,7 @@ const addDays = (date: Date, days: number) => { const result = new Date(date); r
 const monday = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-AR', options).format(date);
 const statusText: Record<ServiceRecord['status'], string> = { PENDIENTE_ASIGNACION: 'Pendiente de asignación', PROGRAMADO: 'Programado', CONFIRMADO: 'Confirmado', EN_CURSO: 'En curso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado' };
-const categoryItems: { id: Category; name: string; icon: typeof ClipboardList }[] = [
+export const reportCategoryItems: { id: ReportCategory; name: string; icon: typeof ClipboardList }[] = [
   { id: 'resumen', name: 'Resumen', icon: BarChart3 }, { id: 'operativos', name: 'Operativos', icon: CalendarDays },
   { id: 'flota', name: 'Flota', icon: BusFront }, { id: 'comercial', name: 'Comercial y clientes', icon: Users },
   { id: 'economicos', name: 'Económicos', icon: WalletCards }, { id: 'conductores', name: 'Conductores', icon: Users },
@@ -64,9 +65,9 @@ function DataTable<T>({ rows, columns, empty }: { rows: T[]; columns: TableColum
   if (!rows.length) return <div className="report-empty">{empty}</div>;
   return <><div className="table-scroll"><table className="clients-table report-table"><thead><tr>{columns.map(column => <th key={column.key}><button type="button" className="report-sort" onClick={() => { if (sortKey === column.key) setDescending(value => !value); else { setSortKey(column.key); setDescending(false); } }}>{column.label}{sortKey === column.key ? descending ? ' ↓' : ' ↑' : ''}</button></th>)}</tr></thead><tbody>{sorted.slice(page * pageSize, page * pageSize + pageSize).map((row, index) => <tr key={index}>{columns.map(column => <td key={column.key}>{column.value(row)}</td>)}</tr>)}</tbody></table></div><div className="report-pagination"><span>{sorted.length} registros · página {page + 1} de {pages}</span><div><button type="button" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))}>Anterior</button><button type="button" disabled={page + 1 >= pages} onClick={() => setPage(value => Math.min(pages - 1, value + 1))}>Siguiente</button></div></div></>;
 }
-export function ReportsPage() {
+export function ReportsPage({ initialCategory = 'resumen' }: { initialCategory?: ReportCategory }) {
   const token = getToken() ?? '';
-  const [category, setCategory] = useState<Category>('resumen');
+  const [category, setCategory] = useState<Category>(initialCategory);
   const [mode, setMode] = useState<PeriodMode>('mes');
   const [reference, setReference] = useState(() => new Date());
   const [customFrom, setCustomFrom] = useState(() => dateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
@@ -83,6 +84,7 @@ export function ReportsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  useEffect(() => setCategory(initialCategory), [initialCategory]);
   const [from, to] = rangeFor(mode, reference, customFrom, customTo);
   const titleRange = rangeName(mode, from, to, reference);
   const [previousFrom, previousTo] = from && to && to >= from ? previousRange(from, to) : ['', ''];
@@ -204,7 +206,6 @@ export function ReportsPage() {
     { key: 'amount', label: 'IMPORTE COTIZADO', value: row => `${row.currency} ${(row.quotedAmount ?? 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
     { key: 'status', label: 'ESTADO', value: row => statusText[row.status] },
   ];
-  const categories = categoryItems.filter(item => item.id !== 'resumen');
   const showEmpty = (title: string, detail: string, icon: typeof FileText) => { const Icon = icon; return <div className="report-data-empty"><Icon size={26} /><strong>{title}</strong><p>{detail}</p></div>; };
 
   return <>
@@ -212,7 +213,6 @@ export function ReportsPage() {
     <section className="reports-panel">
       <div className="reports-toolbar"><div className="reports-period-toggle" role="group" aria-label="Período del reporte">{(['mes', 'semana', 'rango'] as PeriodMode[]).map(item => <button key={item} className={mode === item ? 'active' : ''} type="button" aria-pressed={mode === item} onClick={() => setMode(item)}>{item === 'mes' ? 'Mes' : item === 'semana' ? 'Semana' : 'Rango'}</button>)}</div>{mode === 'rango' ? <div className="reports-date-range"><label>Desde<input type="date" value={customFrom} onChange={event => setCustomFrom(event.target.value)} /></label><label>Hasta<input type="date" value={customTo} onChange={event => setCustomTo(event.target.value)} /></label></div> : <div className="reports-period-nav"><button type="button" onClick={() => movePeriod(-1)} aria-label="Período anterior">←</button><strong><CalendarDays size={14} />{titleRange}</strong><button type="button" onClick={() => movePeriod(1)} aria-label="Período siguiente">→</button></div>}</div>
       <div className="reports-filters"><label>Filtrar por cliente<select value={clientFilter} onChange={event => setClientFilter(event.target.value)}><option value="">Todos</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><label>Vehículo<select value={vehicleFilter} onChange={event => setVehicleFilter(event.target.value)}><option value="">Todos</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration} · {vehicle.unitType}</option>)}</select></label><label>Conductor<select value={driverFilter} onChange={event => setDriverFilter(event.target.value)}><option value="">Todos</option>{drivers.map(driver => <option key={driver.id} value={driver.id}>{driver.fullName}</option>)}</select></label><label>Estado del servicio<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">Todos</option>{Object.entries(statusText).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
-      <nav className="reports-categories" aria-label="Categorías de reportes">{categoryItems.map(item => { const Icon = item.icon; return <button type="button" className={category === item.id ? 'active' : ''} key={item.id} onClick={() => setCategory(item.id)}><Icon size={14} />{item.name}</button>; })}</nav>
       {error ? <div className="inline-error" role="alert">{error}</div> : loading ? <div className="table-empty">Calculando reportes…</div> : <>
         {category === 'resumen' && <>
           <div className="report-metric-grid">
@@ -222,7 +222,6 @@ export function ReportsPage() {
             <Metric icon={TrendingUp} label="Conversión de cotizaciones" value={quoteDecided ? `${conversion}%` : '—'} detail={quoteDecided ? `${conversionDelta >= 0 ? '+' : ''}${conversionDelta} puntos vs. período anterior` : 'Sin cotizaciones definidas'} />
           </div>
           <div className="reports-chart-grid"><section className="report-card"><header><div><span className="eyebrow">OPERACIÓN</span><h2>Servicios en el período</h2></div><span className="report-unit">{titleRange}</span></header><TrendLine rows={buildTrend(filteredServices, from, to)} /></section><section className="report-card"><header><div><span className="eyebrow">ESTADOS</span><h2>Distribución de servicios</h2></div></header><StatusDonut counts={statusCounts} /></section></div>
-          <section className="report-card report-category-shortcuts"><header><div><span className="eyebrow">EXPLORAR</span><h2>Categorías de reportes</h2></div></header><div className="report-shortcut-grid">{categories.map(item => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => setCategory(item.id)}><Icon size={18} /><strong>{item.name}</strong><span>Ver indicadores y detalle →</span></button>; })}</div></section>
         </>}
         {category === 'operativos' && <ReportSection title="Reportes operativos" description="Volumen, estado, pasajeros y horarios registrados."><div className="report-metric-grid"><Metric icon={CalendarDays} label="Servicios totales" value={filteredServices.length} detail={`${serviceDelta > 0 ? '+' : ''}${serviceDelta} vs. período anterior`} /><Metric icon={CheckCircle2} label="Finalizados" value={finalServices.length} detail={`${passengers} pasajeros transportados`} /><Metric icon={ClipboardList} label="Cancelados" value={canceledServices.length} detail="Sin mezclar con finalizados" /><Metric icon={Clock3} label="Duración prevista media" value={averageDuration ? fmtHours(averageDuration) : '—'} detail="Calculada con inicio y fin programados" /></div><div className="reports-chart-grid"><section className="report-card"><header><div><span className="eyebrow">TENDENCIA</span><h2>Servicios por semana</h2></div></header><TrendLine rows={buildTrend(filteredServices, from, to)} /></section><section className="report-card"><header><div><span className="eyebrow">HORARIOS REALES</span><h2>Demoras</h2></div></header>{showEmpty('Todavía no se pueden calcular demoras', 'El sistema registra horarios programados, pero todavía no guarda la hora real de salida y finalización de cada viaje.', Clock3)}</section></div><section className="report-card"><header><div><span className="eyebrow">DETALLE</span><h2>Servicios</h2></div></header><DataTable rows={filteredServices} columns={serviceColumns} empty="No hay servicios para estos filtros." /></section></ReportSection>}
         {category === 'flota' && <ReportSection title="Reportes de flota" description="Servicios, horas previstas y documentación por unidad."><div className="report-metric-grid"><Metric icon={BusFront} label="Unidades con servicios" value={fleetRows.filter(row => row.trips > 0).length} detail={`de ${vehicles.length} vehículos registrados`} /><Metric icon={BarChart3} label="Servicios asignados" value={fleetRows.reduce((sum, row) => sum + row.trips, 0)} detail="En el período seleccionado" /><Metric icon={Clock3} label="Horas programadas" value={`${fleetRows.reduce((sum, row) => sum + row.scheduledHours, 0).toFixed(1)} h`} detail="Duración prevista de los servicios asignados" /></div><section className="report-card"><header><div><span className="eyebrow">RITMO DE TRABAJO</span><h2>Viajes por tipo de vehículo</h2></div><span className="report-unit">{mode === 'mes' ? 'Mes' : mode === 'semana' ? 'Semana' : 'Rango'} · {titleRange}</span></header><HorizontalBars rows={vehicleTypeRows.map(row => ({ label: row.type, value: row.count }))} noun="viajes" /></section><section className="report-card"><header><div><span className="eyebrow">UNIDADES</span><h2>Servicios, horas programadas y vencimientos</h2></div></header><DataTable rows={fleetRows} columns={fleetColumns} empty="No hay vehículos registrados para mostrar." /></section><div className="reports-chart-grid"><section className="report-card">{showEmpty('Kilómetros recorridos pendientes', 'Todavía no se registran odómetro inicial y final ni kilómetros por servicio.', BusFront)}</section><section className="report-card">{showEmpty('Porcentaje de utilización pendiente', 'Las horas programadas por unidad se muestran arriba. Para calcular utilización porcentual necesitamos definir disponibilidad por vehículo y guardar los horarios reales.', Clock3)}</section></div><section className="report-card report-no-money"><span>Costos de mantenimiento: pendientes de registrar como gastos asociados al vehículo.</span></section></ReportSection>}

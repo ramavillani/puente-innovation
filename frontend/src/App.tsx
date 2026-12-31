@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, Driver, getCurrentUser, getToken, listClients, listDrivers, listServices, listUsers, listVehicles, Role, saveToken, ServiceRecord, ServiceStatus, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User, Vehicle } from './auth';
 import { FleetPage } from './FleetPages';
 import { QuotesPage } from './QuotesPage';
-import { ReportsPage } from './ReportsPage';
+import { ReportsPage, reportCategoryItems, ReportCategory } from './ReportsPage';
 import { ServicesPage } from './ServicesPage';
 
 type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'reportes' | 'configuracion' | 'usuarios';
@@ -24,11 +24,14 @@ function Brand() {
   </div>;
 }
 
-function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; onNavigate: (page: Page) => void; onLogout: () => void }) {
+function Header({ user, page, reportCategory, onNavigate, onReportCategory, onLogout }: { user: User; page: Page; reportCategory: ReportCategory; onNavigate: (page: Page) => void; onReportCategory: (category: ReportCategory) => void; onLogout: () => void }) {
   const canManageClients = user.roles.some(role => role === 'ADMIN' || role === 'OPERADOR');
   const isAdmin = user.roles.includes('ADMIN');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(false);
+  const [reportMenuPosition, setReportMenuPosition] = useState({ top: 0, left: 0 });
   const accountRef = useRef<HTMLDivElement>(null);
+  const reportMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
     function onPointerDown(event: PointerEvent) {
@@ -42,10 +45,23 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [menuOpen]);
+  useEffect(() => {
+    if (!reportsOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !reportMenuRef.current?.contains(event.target)) setReportsOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) { if (event.key === 'Escape') setReportsOpen(false); }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [reportsOpen]);
   return <header className="app-header">
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
-      {nav.map(({ icon: Icon, name, page: target, enabled }) => {
+      {nav.filter(item => item.page !== 'reportes').map(({ icon: Icon, name, page: target, enabled }) => {
         const available = enabled && (target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' && target !== 'reportes' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
@@ -56,6 +72,10 @@ function Header({ user, page, onNavigate, onLogout }: { user: User; page: Page; 
           onClick={() => target && available && onNavigate(target)}
         ><Icon className="nav-icon" size={16} aria-hidden="true" /><span>{name}</span></button>;
       })}
+      {canManageClients && <div className="report-nav-wrap" ref={reportMenuRef}>
+        <button className={page === 'reportes' ? 'nav-link active' : reportsOpen ? 'nav-link open' : 'nav-link'} type="button" aria-haspopup="menu" aria-expanded={reportsOpen} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setReportMenuPosition({ top: rect.bottom + 6, left: rect.left }); setReportsOpen(open => !open); }}><WalletCards className="nav-icon" size={16} aria-hidden="true" /><span>Reportes</span><ChevronDown className="report-nav-chevron" size={13} /></button>
+        {reportsOpen && <div className="report-nav-menu" role="menu" style={{ top: reportMenuPosition.top, left: reportMenuPosition.left }} aria-label="Categorías de reportes">{reportCategoryItems.map(({ id, name, icon: Icon }) => <button key={id} type="button" role="menuitem" className={page === 'reportes' && reportCategory === id ? 'selected' : ''} onClick={() => { setReportsOpen(false); onReportCategory(id); }}><Icon size={15} /><span>{name}</span></button>)}</div>}
+      </div>}
     </nav>
     <div className="account-actions" ref={accountRef}>
       <button className={menuOpen ? 'account-trigger open' : 'account-trigger'} type="button" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
@@ -359,19 +379,21 @@ function UsersPage({ currentUser }: { currentUser: User }) {
 
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [page, setPage] = useState<Page>('inicio');
+  const [reportCategory, setReportCategory] = useState<ReportCategory>('resumen');
   const [serviceJump, setServiceJump] = useState<{ date: string; status?: ServiceStatus } | null>(null);
   function navigate(nextPage: Page) { setServiceJump(null); setPage(nextPage); }
   function openServices(date: string, status?: ServiceStatus) { setServiceJump({ date, status }); setPage('servicios'); }
+  function openReportCategory(category: ReportCategory) { setReportCategory(category); navigate('reportes'); }
   const content = page === 'clientes' ? <ClientsPage />
       : page === 'flota' ? <FleetPage />
         : page === 'servicios' ? <ServicesPage key={`${serviceJump?.date ?? 'default'}-${serviceJump?.status ?? 'all'}`} initialDate={serviceJump?.date} initialStatus={serviceJump?.status} />
           : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => navigate('servicios')} />
-          : page === 'reportes' ? <ReportsPage />
+          : page === 'reportes' ? <ReportsPage initialCategory={reportCategory} />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} onOpenServices={openServices} onNavigate={navigate} />;
   return <div className="app-shell">
-    <Header user={user} page={page} onNavigate={navigate} onLogout={onLogout} />
+    <Header user={user} page={page} reportCategory={reportCategory} onNavigate={navigate} onReportCategory={openReportCategory} onLogout={onLogout} />
     <main className="content">{content}</main>
   </div>;
 }
