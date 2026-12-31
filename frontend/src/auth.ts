@@ -26,6 +26,7 @@ export type ServiceStatus = 'PENDIENTE_ASIGNACION' | 'PROGRAMADO' | 'CONFIRMADO'
 export type TripType = 'IDA' | 'IDA_Y_VUELTA' | 'A_DISPOSICION';
 export type ServiceRecord = {
   id: number; number: string; clientId: number; clientName: string; serviceType: string; tripType: TripType; startsAt: string; endsAt: string;
+  actualStartsAt: string | null; actualEndsAt: string | null;
   origin: string; destination: string; intermediateStops: string | null; passengerCount: number; luggageCount: number;
   requestedUnitType: string | null; assignedVehicleId: number | null; assignedVehicleRegistration: string | null;
   assignedDriverId: number | null; assignedDriverName: string | null; quoteId: number | null; quoteNumber: string | null;
@@ -33,6 +34,13 @@ export type ServiceRecord = {
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
 };
 export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'quoteNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type SettlementStatus = 'BORRADOR' | 'APROBADA' | 'PAGADA';
+export type DriverSettlement = {
+  id: number | null; driverId: number; driverName: string; dni: string; monthStart: string; rateEffectiveFrom: string | null;
+  hourlyRate: number | null; monthlyFixedAmount: number | null; workedHours: number; hourlySubtotal: number | null;
+  totalAmount: number | null; currency: string; serviceCount: number; status: SettlementStatus | null;
+  approvedAt: string | null; paidAt: string | null; hasRate: boolean;
+};
 export type QuoteSource = 'LLAMADA' | 'WHATSAPP' | 'EMAIL' | 'FORMULARIO_WEB' | 'CARGA_MANUAL';
 export type QuoteStatus = 'NUEVA' | 'EN_ANALISIS' | 'PRESUPUESTADA' | 'ENVIADA' | 'ACEPTADA' | 'RECHAZADA' | 'VENCIDA';
 export type QuoteTrip = { order: number; startsAt: string; endsAt: string; origin: string; destination: string };
@@ -99,6 +107,10 @@ export const listServiceHistory = (token: string, subject: { vehicleId?: number;
 export const createService = (token: string, data: ServiceInput) => request<ServiceRecord>('/services', { method: 'POST', body: JSON.stringify(data) }, token);
 export const updateService = (token: string, id: number, data: ServiceInput) => request<ServiceRecord>(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token);
 export const setServiceStatus = (token: string, id: number, status: ServiceStatus) => request<ServiceRecord>(`/services/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
+export const listDriverSettlements = (token: string, month: string) => request<DriverSettlement[]>(`/settlements?month=${encodeURIComponent(month)}`, {}, token);
+export const saveDriverPayRate = (token: string, driverId: number, data: { effectiveFrom: string; hourlyRate: number; monthlyFixedAmount: number; currency: string }) => request<{ message: string }>(`/settlements/rates/${driverId}`, { method: 'PUT', body: JSON.stringify(data) }, token);
+export const calculateDriverSettlement = (token: string, driverId: number, month: string) => request<DriverSettlement>(`/settlements/${driverId}/calculate?month=${encodeURIComponent(month)}`, { method: 'POST' }, token);
+export const setDriverSettlementStatus = (token: string, id: number, status: Exclude<SettlementStatus, 'BORRADOR'>) => request<DriverSettlement>(`/settlements/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token);
 export const listQuotes = (token: string, search = '', status = '') => {
   const params = new URLSearchParams();
   if (search) params.set('search', search);

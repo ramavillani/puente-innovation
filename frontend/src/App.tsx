@@ -1,12 +1,13 @@
-import { Activity, AlertTriangle, ArrowRight, Bell, BusFront, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Clock3, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MapPinned, MessageCircle, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Bell, BusFront, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleDollarSign, ClipboardList, Clock3, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MapPinned, MessageCircle, Pencil, Plus, Power, Search, Settings, ShieldCheck, Users, UserCog, WalletCards, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { changePassword, clearToken, Client, ClientInput, createClient, CreateUserInput, createUser, Driver, getCurrentUser, getToken, listClients, listDrivers, listServices, listUsers, listVehicles, Role, saveToken, ServiceRecord, ServiceStatus, setClientActive, setUserEnabled, signIn, updateClient, updateUser, User, Vehicle } from './auth';
 import { FleetPage } from './FleetPages';
 import { QuotesPage } from './QuotesPage';
 import { ReportsPage, reportCategoryItems, ReportCategory } from './ReportsPage';
 import { ServicesPage } from './ServicesPage';
+import { SettlementsPage } from './SettlementsPage';
 
-type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'reportes' | 'configuracion' | 'usuarios';
+type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'liquidaciones' | 'reportes' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
   { icon: LayoutDashboard, name: 'Inicio', page: 'inicio', enabled: true },
   { icon: Users, name: 'Clientes', page: 'clientes', enabled: true },
@@ -14,6 +15,7 @@ const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: b
   { icon: CalendarDays, name: 'Servicios', page: 'servicios', enabled: true },
   { icon: BusFront, name: 'Flota', page: 'flota', enabled: true },
   { icon: MapPinned, name: 'Operativa', enabled: false },
+  { icon: CircleDollarSign, name: 'Liquidaciones', page: 'liquidaciones', enabled: true },
   { icon: WalletCards, name: 'Reportes', page: 'reportes', enabled: true },
 ];
 
@@ -74,8 +76,8 @@ function Header({ user, page, reportCategory, notifications, onNavigate, onRepor
   return <header className="app-header">
     <Brand />
     <nav className="primary-nav" aria-label="Navegación principal">
-      {nav.filter(item => item.page !== 'reportes').map(({ icon: Icon, name, page: target, enabled }) => {
-        const available = enabled && (target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' && target !== 'reportes' || canManageClients);
+      {nav.filter(item => item.page !== 'reportes' && (item.page !== 'liquidaciones' || isAdmin)).map(({ icon: Icon, name, page: target, enabled }) => {
+        const available = enabled && (target === 'liquidaciones' ? isAdmin : target !== 'clientes' && target !== 'cotizaciones' && target !== 'flota' && target !== 'servicios' && target !== 'reportes' || canManageClients);
         return <button
           className={target === page ? 'nav-link active' : 'nav-link'}
           key={name}
@@ -451,6 +453,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
         : page === 'servicios' ? <ServicesPage key={`${serviceJump?.date ?? 'default'}-${serviceJump?.status ?? 'all'}`} initialDate={serviceJump?.date} initialStatus={serviceJump?.status} />
           : page === 'cotizaciones' ? <QuotesPage onOpenServices={() => navigate('servicios')} />
           : page === 'reportes' ? <ReportsPage initialCategory={reportCategory} />
+          : page === 'liquidaciones' ? <SettlementsPage />
           : page === 'configuracion' ? <SettingsPage />
       : page === 'usuarios' ? <UsersPage currentUser={user} />
         : <HomePage user={user} notifications={notifications} onOpenServices={openServices} onNavigate={navigate} />;

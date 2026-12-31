@@ -56,6 +56,7 @@ public class ServiceManagementService {
     }
     public ServiceResponse create(ServiceRequest request, String actorEmail) {
         validateTimes(request.startsAt(), request.endsAt());
+        validateActualTimes(request.actualStartsAt(), request.actualEndsAt(), request.status());
         ClientEntity client = clients.findById(request.clientId()).orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
         UserEntity actor = actor(actorEmail);
         Fields fields = fields(request);
@@ -65,7 +66,7 @@ public class ServiceManagementService {
         ServiceEntity service = services.save(new ServiceEntity(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(),
                 fields.origin(), fields.destination(), fields.intermediateStops(), request.passengerCount(), request.luggageCount(),
                 fields.requestedUnitType(), request.quotedAmount(), fields.currency(), request.status(), fields.observations(),
-                assignment.vehicle(), assignment.driver(), quote, actor));
+                assignment.vehicle(), assignment.driver(), quote, actor, request.actualStartsAt(), request.actualEndsAt()));
         if (quote != null) {
             quote.convertToService(service.getId(), actor);
             audit.record(actorEmail, "CONVERTED_TO_SERVICE", "QUOTE", quote.getId());
@@ -80,6 +81,7 @@ public class ServiceManagementService {
     }
     public ServiceResponse update(long id, ServiceRequest request, String actorEmail) {
         validateTimes(request.startsAt(), request.endsAt());
+        validateActualTimes(request.actualStartsAt(), request.actualEndsAt(), request.status());
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
         if (service.getQuote() != null && !Objects.equals(request.quoteId(), service.getQuote().getId())) {
             throw new IllegalArgumentException("No se puede desvincular ni reemplazar la cotización de origen");
@@ -91,13 +93,17 @@ public class ServiceManagementService {
         validateBeforeStart(request.status(), assignment);
         service.update(client, fields.serviceType(), request.tripType(), request.startsAt(), request.endsAt(), fields.origin(), fields.destination(),
                 fields.intermediateStops(), request.passengerCount(), request.luggageCount(), fields.requestedUnitType(), request.quotedAmount(),
-                fields.currency(), request.status(), fields.observations(), assignment.vehicle(), assignment.driver(), quote, actor(actorEmail));
+                fields.currency(), request.status(), fields.observations(), assignment.vehicle(), assignment.driver(), quote,
+                actor(actorEmail), request.actualStartsAt(), request.actualEndsAt());
         if (quote != null) quote.convertToService(id, actor(actorEmail));
         audit.record(actorEmail, "UPDATED", "SERVICE", id);
         return response(service);
     }
     public ServiceResponse setStatus(long id, ServiceStatus status, String actorEmail) {
         ServiceEntity service = services.findById(id).orElseThrow(() -> new EntityNotFoundException("Servicio no encontrado"));
+        if (status == ServiceStatus.FINALIZADO && service.getActualStartsAt() == null) {
+            throw new IllegalArgumentException("Para registrar las horas trabajadas, cargá el inicio real antes de finalizar el servicio");
+        }
         validateBeforeStart(status, new Assignment(service.getAssignedVehicle(), service.getAssignedDriver()));
         service.setStatus(status, actor(actorEmail));
         audit.record(actorEmail, "STATUS_CHANGED", "SERVICE", id);
@@ -106,6 +112,14 @@ public class ServiceManagementService {
     private static void validateTimes(LocalDateTime startsAt, LocalDateTime endsAt) {
         if (startsAt == null || endsAt == null || !endsAt.isAfter(startsAt)) {
             throw new IllegalArgumentException("La finalización estimada debe ser posterior al inicio");
+        }
+    }
+    private static void validateActualTimes(LocalDateTime startsAt, LocalDateTime endsAt, ServiceStatus status) {
+        if (status == ServiceStatus.FINALIZADO && startsAt == null) {
+            throw new IllegalArgumentException("Para finalizar el servicio, registrá la hora real de inicio");
+        }
+        if (endsAt != null && (startsAt == null || !endsAt.isAfter(startsAt))) {
+            throw new IllegalArgumentException("La hora real de finalización debe ser posterior a la hora real de inicio");
         }
     }
     private UserEntity actor(String email) { return users.findByEmailIgnoreCase(email).orElseThrow(); }
@@ -166,6 +180,7 @@ public class ServiceManagementService {
                 service.getQuote() == null ? null : service.getQuote().getId(),
                 service.getQuote() == null ? null : "C-" + String.format(Locale.ROOT, "%05d", service.getQuote().getId()),
                 service.getQuotedAmount(), service.getCurrency(), service.getStatus(), service.getObservations(),
+                service.getActualStartsAt(), service.getActualEndsAt(),
                 service.getCreatedAt(), service.getUpdatedAt(), service.getCreatedByName(), service.getUpdatedByName());
     }
     private record Assignment(VehicleEntity vehicle, DriverEntity driver) {}

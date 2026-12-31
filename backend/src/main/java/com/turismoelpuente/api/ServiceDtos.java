@@ -23,7 +23,8 @@ public final class ServiceDtos {
                                  Long assignedVehicleId, Long assignedDriverId, Long quoteId,
                                  @DecimalMin("0.00") BigDecimal quotedAmount,
                                  @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currency,
-                                 @NotNull ServiceStatus status, @Size(max = 1500) String observations) {}
+                                 @NotNull ServiceStatus status, @Size(max = 1500) String observations,
+                                 LocalDateTime actualStartsAt, LocalDateTime actualEndsAt) {}
     public record ServiceStatusRequest(@NotNull ServiceStatus status) {}
     public record ServiceResponse(Long id, String number, Long clientId, String clientName, String serviceType,
                                   TripType tripType, LocalDateTime startsAt, LocalDateTime endsAt,
@@ -32,5 +33,6 @@ public final class ServiceDtos {
                                   String assignedVehicleRegistration, Long assignedDriverId, String assignedDriverName,
                                   Long quoteId, String quoteNumber, BigDecimal quotedAmount,
                                   String currency, ServiceStatus status, String observations,
+                                  LocalDateTime actualStartsAt, LocalDateTime actualEndsAt,
                                   Instant createdAt, Instant updatedAt, String createdBy, String updatedBy) {}
 }

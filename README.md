@@ -44,6 +44,18 @@ La sección **Servicios** muestra por defecto el calendario mensual, con alterna
 
 La API valida que la finalización estimada sea posterior al inicio y que el cliente exista. Para iniciar un viaje se requieren vehículo y conductor. La asignación valida capacidad, estado del vehículo, estado y vigencia de licencia del conductor, y evita superponer servicios activos para cualquiera de los dos recursos.
 
+Al pasar un servicio a **En curso**, se registra su inicio real; al finalizarlo se registra el fin real. Ambos horarios se pueden corregir desde la edición del servicio. Para una liquidación solo cuentan servicios finalizados con los dos horarios reales.
+
+## Liquidaciones de conductores
+
+La sección **Liquidaciones** está disponible para ADMIN y muestra períodos por mes calendario. Se puede guardar una tarifa por hora y un monto fijo mensual por conductor, con vigencia desde un mes determinado. Las tarifas anteriores se conservan.
+
+- El borrador se calcula como `monto fijo mensual + horas reales × tarifa por hora`.
+- Se incluyen servicios finalizados asignados al conductor; si un servicio cruza el límite de mes, se prorratean los segundos que caen dentro del mes elegido.
+- La liquidación se crea como borrador, se puede recalcular mientras siga en borrador, y luego pasa por **Aprobada** y **Pagada**. Los importes quedan guardados como snapshot para no cambiar una liquidación ya aprobada.
+- `GET /api/settlements?month=AAAA-MM`, `PUT /api/settlements/rates/{driverId}`, `POST /api/settlements/{driverId}/calculate?month=AAAA-MM`, `PATCH /api/settlements/{id}/status`.
+- La primera versión no contempla horas extra, viáticos, anticipos, ausencias ni otros ajustes; esas reglas deben acordarse antes de agregarlas.
+
 ## Cotizaciones
 
 ADMIN y OPERADOR pueden registrar solicitudes que ingresan por llamada, WhatsApp, email, formulario web o carga manual. Cada cotización se asocia a un cliente y conserva recorrido, fechas, pasajeros, equipaje, unidad solicitada, importe, moneda, condiciones comerciales, vigencia y observaciones internas. El importe se carga manualmente; no se aplica una tarifa calculada.
@@ -91,6 +103,6 @@ Si el SMTP no está configurado o el cliente no tiene email, no se manda nada y 
 3. Servicios con calendario mensual, semanal por horario, diario y lista — implementado.
 4. Cotizaciones y conversión a servicio — implementado; importes manuales hasta definir las reglas de tarifa.
 5. Asignaciones, validación de capacidad y disponibilidad — implementado.
-6. Novedades, panel conectado a datos e informes.
+6. Dashboard conectado, informes iniciales y liquidaciones mensuales de conductores — implementado; novedades e incidencias quedan para una etapa futura.
 7. Verificación de flujos, documentación y preparación para operación.
 8. Seguimiento GPS en vivo cuando esté disponible el acceso al proveedor — pendiente; ver [To-do GPS](docs/ROADMAP.md).

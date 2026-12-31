@@ -91,7 +91,8 @@ public class QuoteService {
             ServiceRequest request = new ServiceRequest(quote.getClient().getId(), quote.getServiceType(), TripType.IDA,
                     trip.getStartsAt(), trip.getEndsAt(), trip.getOrigin(), trip.getDestination(), quote.getIntermediateStops(),
                     quote.getPassengerCount(), quote.getLuggageCount(), quote.getRequestedUnitType(), null, null, null,
-                    firstServiceId == null ? quote.getQuotedAmount() : null, quote.getCurrency(), ServiceStatus.PENDIENTE_ASIGNACION, observations);
+                    firstServiceId == null ? quote.getQuotedAmount() : null, quote.getCurrency(), ServiceStatus.PENDIENTE_ASIGNACION, observations,
+                    null, null);
             ServiceDtos.ServiceResponse service = services.create(request, actorEmail);
             services.linkToQuote(service.id(), quote, actorEmail);
             if (firstServiceId == null) firstServiceId = service.id();

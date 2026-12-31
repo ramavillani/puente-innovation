@@ -76,17 +76,14 @@ La cantidad de servicios, las horas programadas y el vencimiento documental ya s
 
 Mientras SMTP no esté disponible, la aplicación puede enviar mediante Gmail API por HTTPS cuando estén configuradas las credenciales OAuth de la cuenta remitente.
 
-# To-do futuro: liquidación mensual de conductores
+# Liquidación mensual de conductores
 
-**Estado:** idea pendiente de definir reglas de cálculo. No implementar importes automáticos hasta acordar esas reglas.
+**Estado:** primera versión implementada; reglas adicionales pendientes de definición.
 
-## Alcance inicial a planificar
+- Configurar tarifa por hora y monto fijo mensual por conductor con vigencia por mes.
+- Calcular por período mensual calendario usando servicios finalizados con inicio y fin reales registrados.
+- Revisar el total desglosado, recalcular borradores y avanzar por los estados borrador, aprobada y pagada.
+- Mantener snapshots de las liquidaciones para que las tarifas futuras no alteren períodos aprobados.
+- Acordar antes de ampliar el cálculo el tratamiento de horas extra, francos, viáticos, anticipos, ajustes y ausencias.
 
-- Consultar una liquidación por conductor y por mes calendario completo (del día 1 al último día del mes).
-- Poder definir condiciones económicas distintas por conductor, incluyendo un valor por hora y, si corresponde, un monto fijo mensual.
-- Mostrar las horas trabajadas del mes y el cálculo desglosado para que el operador pueda revisar de dónde sale el importe.
-- Definir cómo se combinan el monto fijo y las horas, y cómo se tratan horas extra, francos, viáticos, anticipos, ajustes y ausencias antes de programar el cálculo.
-- Registrar estados de revisión, aprobación y pago, con fecha y usuario que confirma cada cambio.
-- Conservar la tarifa y condiciones que aplicaban en cada período, para que cambios futuros no alteren liquidaciones anteriores.
-
-Para calcular horas trabajadas se deben guardar horarios reales de inicio y fin; los horarios programados de los servicios no alcanzan para una liquidación correcta. Este módulo es de pagos a conductores, separado de las cobranzas a clientes y de los reportes de facturación.
+El módulo corresponde a pagos a conductores, separado de las cobranzas a clientes y de los reportes de facturación.

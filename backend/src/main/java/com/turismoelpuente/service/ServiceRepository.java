@@ -17,6 +17,11 @@ public interface ServiceRepository extends JpaRepository<ServiceEntity, Long> {
     @Query("select s from ServiceEntity s join fetch s.client c left join fetch s.assignedVehicle left join fetch s.assignedDriver where s.assignedDriver.id = :driverId order by s.startsAt desc, s.id desc")
     List<ServiceEntity> historyForDriver(@Param("driverId") Long driverId);
 
+    @Query("select s from ServiceEntity s where s.assignedDriver.id = :driverId and s.status = com.turismoelpuente.service.ServiceStatus.FINALIZADO and s.actualStartsAt is not null and s.actualEndsAt is not null and s.actualStartsAt < :monthEnd and s.actualEndsAt > :monthStart")
+    List<ServiceEntity> completedActualServicesForDriver(@Param("driverId") Long driverId,
+                                                         @Param("monthStart") LocalDateTime monthStart,
+                                                         @Param("monthEnd") LocalDateTime monthEnd);
+
     @Query("select (count(s) > 0) from ServiceEntity s where s.id <> :excludeId and s.assignedVehicle.id = :vehicleId and s.status not in (com.turismoelpuente.service.ServiceStatus.CANCELADO, com.turismoelpuente.service.ServiceStatus.FINALIZADO) and s.startsAt < :endsAt and s.endsAt > :startsAt")
     boolean hasVehicleOverlap(@Param("vehicleId") Long vehicleId, @Param("excludeId") Long excludeId,
                               @Param("startsAt") LocalDateTime startsAt, @Param("endsAt") LocalDateTime endsAt);

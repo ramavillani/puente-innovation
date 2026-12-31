@@ -37,6 +37,10 @@ public class ServiceEntity {
     private LocalDateTime startsAt;
     @Column(name = "ends_at", nullable = false)
     private LocalDateTime endsAt;
+    @Column(name = "actual_starts_at")
+    private LocalDateTime actualStartsAt;
+    @Column(name = "actual_ends_at")
+    private LocalDateTime actualEndsAt;
     @Column(nullable = false, length = 240)
     private String origin;
     @Column(nullable = false, length = 240)
@@ -77,12 +81,16 @@ public class ServiceEntity {
                          LocalDateTime endsAt, String origin, String destination, String intermediateStops,
                          int passengerCount, int luggageCount, String requestedUnitType, BigDecimal quotedAmount,
                          String currency, ServiceStatus status, String observations, VehicleEntity assignedVehicle,
-                         DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor) {
+                         DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor,
+                         LocalDateTime actualStartsAt, LocalDateTime actualEndsAt) {
         this.client = client; this.serviceType = serviceType; this.tripType = tripType; this.startsAt = startsAt;
         this.endsAt = endsAt; this.origin = origin; this.destination = destination; this.intermediateStops = intermediateStops;
         this.passengerCount = passengerCount; this.luggageCount = luggageCount; this.requestedUnitType = requestedUnitType;
         this.quotedAmount = quotedAmount; this.currency = currency; this.status = status; this.observations = observations;
         this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver; this.quote = quote;
+        this.actualStartsAt = actualStartsAt; this.actualEndsAt = actualEndsAt;
+        if (status == ServiceStatus.EN_CURSO && this.actualStartsAt == null) this.actualStartsAt = LocalDateTime.now();
+        if (status == ServiceStatus.FINALIZADO && this.actualStartsAt != null && this.actualEndsAt == null) this.actualEndsAt = LocalDateTime.now();
         this.createdBy = actor; this.updatedBy = actor;
     }
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
@@ -93,6 +101,8 @@ public class ServiceEntity {
     public TripType getTripType() { return tripType; }
     public LocalDateTime getStartsAt() { return startsAt; }
     public LocalDateTime getEndsAt() { return endsAt; }
+    public LocalDateTime getActualStartsAt() { return actualStartsAt; }
+    public LocalDateTime getActualEndsAt() { return actualEndsAt; }
     public String getOrigin() { return origin; }
     public String getDestination() { return destination; }
     public String getIntermediateStops() { return intermediateStops; }
@@ -115,13 +125,20 @@ public class ServiceEntity {
                        LocalDateTime endsAt, String origin, String destination, String intermediateStops,
                        int passengerCount, int luggageCount, String requestedUnitType, BigDecimal quotedAmount,
                        String currency, ServiceStatus status, String observations, VehicleEntity assignedVehicle,
-                       DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor) {
+                       DriverEntity assignedDriver, QuoteEntity quote, UserEntity actor,
+                       LocalDateTime actualStartsAt, LocalDateTime actualEndsAt) {
         this.client = client; this.serviceType = serviceType; this.tripType = tripType; this.startsAt = startsAt;
         this.endsAt = endsAt; this.origin = origin; this.destination = destination; this.intermediateStops = intermediateStops;
         this.passengerCount = passengerCount; this.luggageCount = luggageCount; this.requestedUnitType = requestedUnitType;
-        this.quotedAmount = quotedAmount; this.currency = currency; this.status = status; this.observations = observations;
+        this.quotedAmount = quotedAmount; this.currency = currency; this.observations = observations;
         this.assignedVehicle = assignedVehicle; this.assignedDriver = assignedDriver; this.quote = quote;
-        this.updatedBy = actor;
+        this.actualStartsAt = actualStartsAt; this.actualEndsAt = actualEndsAt;
+        setStatus(status, actor);
     }
-    public void setStatus(ServiceStatus status, UserEntity actor) { this.status = status; this.updatedBy = actor; }
+    public void setStatus(ServiceStatus status, UserEntity actor) {
+        LocalDateTime now = LocalDateTime.now();
+        if (status == ServiceStatus.EN_CURSO && actualStartsAt == null) actualStartsAt = now;
+        if (status == ServiceStatus.FINALIZADO && actualStartsAt != null && actualEndsAt == null) actualEndsAt = now;
+        this.status = status; this.updatedBy = actor;
+    }
 }
