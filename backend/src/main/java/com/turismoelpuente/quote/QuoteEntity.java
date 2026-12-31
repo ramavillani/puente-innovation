@@ -138,6 +138,7 @@ public class QuoteEntity {
     }
 
     public void markExpired() { this.status = QuoteStatus.VENCIDA; this.updatedAt = Instant.now(); }
+    public void markSent() { this.status = QuoteStatus.ENVIADA; this.updatedAt = Instant.now(); }
     public void convertToService(Long serviceId, UserEntity actor) { this.convertedServiceId = serviceId; this.updatedBy = actor; }
     public void replaceTrips(List<QuoteTripData> rows) {
         trips.clear();

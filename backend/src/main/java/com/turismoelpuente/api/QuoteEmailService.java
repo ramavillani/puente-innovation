@@ -15,22 +15,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class QuoteEmailService {
     private final QuoteRepository quotes;
     private final JavaMailSender mailSender;
+    private final AuditLogService audit;
     private final String host;
     private final String from;
 
-    public QuoteEmailService(QuoteRepository quotes, JavaMailSender mailSender,
+    public QuoteEmailService(QuoteRepository quotes, JavaMailSender mailSender, AuditLogService audit,
                              @Value("${spring.mail.host:}") String host,
                              @Value("${app.mail.from:}") String from) {
         this.quotes = quotes;
         this.mailSender = mailSender;
+        this.audit = audit;
         this.host = host;
         this.from = from;
     }
 
-    @Transactional(readOnly = true)
-    public String send(long quoteId, String pdfBase64) {
+    @Transactional
+    public String send(long quoteId, String pdfBase64, String actorEmail) {
         QuoteEntity quote = quotes.findById(quoteId)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Cotización no encontrada"));
+        if (quote.getStatus() == com.turismoelpuente.quote.QuoteStatus.ACEPTADA
+                || quote.getStatus() == com.turismoelpuente.quote.QuoteStatus.RECHAZADA
+                || quote.getStatus() == com.turismoelpuente.quote.QuoteStatus.VENCIDA) {
+            throw new IllegalArgumentException("No se puede reenviar una cotización aceptada, rechazada o vencida.");
+        }
+        if (quote.getQuotedAmount() == null) {
+            throw new IllegalArgumentException("Cargá el importe de la cotización antes de enviarla.");
+        }
         String recipient = quote.getClient().getEmail();
         if (recipient == null || recipient.isBlank()) {
             throw new IllegalArgumentException("El cliente no tiene un email cargado. Agregalo en Clientes antes de enviar.");
@@ -56,13 +66,14 @@ public class QuoteEmailService {
             helper.setTo(recipient);
             helper.setSubject("Cotización " + number + " · Turismo El Puente");
             helper.setText("Hola " + quote.getClient().getName() + ",\n\n"
-                    + "Te enviamos adjunta la cotización " + number + " para el servicio solicitado.\n"
-                    + "Salida: " + quote.getStartsAt().toString().replace('T', ' ') + "\n"
-                    + "Recorrido: " + quote.getOrigin() + " → " + quote.getDestination() + "\n\n"
+                    + "Te enviamos adjunta la cotización " + number + ", que incluye " + quote.getTrips().size() + " viaje(s).\n"
+                    + "Las fechas, horarios y recorridos están detallados en el PDF adjunto.\n\n"
                     + "Quedamos a disposición por cualquier consulta.\n\n"
                     + "Turismo El Puente S. A.", false);
             helper.addAttachment("Cotizacion-" + number + ".pdf", () -> new java.io.ByteArrayInputStream(pdf), "application/pdf");
             mailSender.send(message);
+            quote.markSent();
+            audit.record(actorEmail, "EMAILED", "QUOTE", quoteId);
             return recipient;
         } catch (MailException | jakarta.mail.MessagingException | java.io.UnsupportedEncodingException exception) {
             throw new IllegalStateException("No se pudo enviar el email. Revisá la configuración SMTP y volvé a intentar.", exception);

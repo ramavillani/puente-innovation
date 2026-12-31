@@ -73,7 +73,7 @@ Requisitos: Java 21, Maven 3.9+, Node.js 20.19+ o 22.12+ y PostgreSQL 16+.
 
 ### Envío de cotizaciones por email
 
-Al guardar una cotización con estado **Enviada**, la aplicación prepara el PDF actual y lo manda al email del cliente. Para habilitarlo, configurar en las variables del backend:
+El guardado de una cotización no envía correos. El operador debe usar el botón **Enviar** de la fila; entonces se prepara el PDF actual, se envía al email del cliente y el estado pasa a **Enviada**. Para habilitarlo, configurar en las variables del backend:
 
 - `MAIL_HOST`: host SMTP del proveedor de prueba o de la empresa.
 - `MAIL_PORT`: normalmente `587` para SMTP con STARTTLS.
@@ -81,7 +81,7 @@ Al guardar una cotización con estado **Enviada**, la aplicación prepara el PDF
 - `MAIL_FROM`: dirección autorizada para enviar; provisionalmente `ramiro@libreag.com`.
 - `MAIL_SMTP_AUTH=true` y `MAIL_SMTP_STARTTLS=true`.
 
-Si el SMTP no está configurado o el cliente no tiene email, la cotización queda guardada y la pantalla informa que no se pudo enviar. La acción **Enviar por email** permite reintentar desde el listado.
+Si el SMTP no está configurado o el cliente no tiene email, no se manda nada y la pantalla informa el motivo. Después se puede volver a usar **Enviar** desde el listado.
 
 ## Roadmap
 
