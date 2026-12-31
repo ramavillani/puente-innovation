@@ -236,7 +236,7 @@ function ClientsPage() {
           <td>{client.type === 'EMPRESA' ? 'Empresa' : client.type === 'PERSONA' ? 'Persona' : 'Sin clasificar'}</td>
           <td>{client.contactName || '—'}</td><td>{client.email || '—'}</td><td>{client.phone || '—'}</td><td>{client.taxId || '—'}</td>
           <td><span className={client.active ? 'client-status active-status' : 'client-status inactive-status'}><i />{client.active ? 'Activo' : 'Inactivo'}</span></td>
-          <td><div className="row-actions"><button title="Editar cliente" aria-label={`Editar ${client.name}`} onClick={() => openEdit(client)}><Pencil size={15} /></button><button title={client.active ? 'Desactivar cliente' : 'Activar cliente'} aria-label={`${client.active ? 'Desactivar' : 'Activar'} ${client.name}`} onClick={() => toggleStatus(client)}><Power size={15} /></button></div></td>
+          <td><div className="row-actions"><button data-tooltip="Editar" aria-label={`Editar ${client.name}`} onClick={() => openEdit(client)}><Pencil size={15} /></button><button data-tooltip={client.active ? 'Desactivar cliente' : 'Activar cliente'} aria-label={`${client.active ? 'Desactivar' : 'Activar'} ${client.name}`} onClick={() => toggleStatus(client)}><Power size={15} /></button></div></td>
         </tr>)}</tbody>
       </table></div>}
     </section>
@@ -356,7 +356,7 @@ function UsersPage({ currentUser }: { currentUser: User }) {
           <td>{user.email}</td>
           <td><div className="role-chips">{user.roles.map(role => <span key={role}>{roleLabel(role)}</span>)}</div></td>
           <td><span className={user.enabled ? 'client-status active-status' : 'client-status inactive-status'}><i />{user.enabled ? 'Activo' : 'Inactivo'}</span></td>
-          <td><div className="row-actions"><button title="Editar usuario y permisos" aria-label={`Editar ${user.fullName}`} onClick={() => openEdit(user)}><Pencil size={15} /></button><button title={user.enabled ? 'Desactivar usuario' : 'Activar usuario'} aria-label={`${user.enabled ? 'Desactivar' : 'Activar'} ${user.fullName}`} disabled={user.id === currentUser.id} onClick={() => toggleEnabled(user)}><Power size={15} /></button></div></td>
+          <td><div className="row-actions"><button data-tooltip="Editar" aria-label={`Editar ${user.fullName}`} onClick={() => openEdit(user)}><Pencil size={15} /></button><button data-tooltip={user.enabled ? 'Desactivar usuario' : 'Activar usuario'} aria-label={`${user.enabled ? 'Desactivar' : 'Activar'} ${user.fullName}`} disabled={user.id === currentUser.id} onClick={() => toggleEnabled(user)}><Power size={15} /></button></div></td>
         </tr>)}</tbody>
       </table></div>}
     </section>
