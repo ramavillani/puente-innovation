@@ -5,14 +5,18 @@ import com.turismoelpuente.quote.QuoteRepository;
 import jakarta.mail.internet.MimeMessage;
 import java.util.Base64;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class QuoteEmailService {
+    private static final Logger logger = LoggerFactory.getLogger(QuoteEmailService.class);
     private final QuoteRepository quotes;
     private final JavaMailSender mailSender;
     private final AuditLogService audit;
@@ -75,7 +79,11 @@ public class QuoteEmailService {
             quote.markSent();
             audit.record(actorEmail, "EMAILED", "QUOTE", quoteId);
             return recipient;
+        } catch (MailAuthenticationException exception) {
+            logger.error("SMTP authentication failed while sending quote {}", quoteId, exception);
+            throw new IllegalStateException("El servidor SMTP rechazó las credenciales configuradas.", exception);
         } catch (MailException | jakarta.mail.MessagingException | java.io.UnsupportedEncodingException exception) {
+            logger.error("SMTP delivery failed while sending quote {}", quoteId, exception);
             throw new IllegalStateException("No se pudo enviar el email. Revisá la configuración SMTP y volvé a intentar.", exception);
         }
     }

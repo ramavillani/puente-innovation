@@ -14,6 +14,9 @@ spring:
       mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
       mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:true}
       mail.smtp.ssl.enable: ${MAIL_SMTP_SSL:false}
+      mail.smtp.connectiontimeout: ${MAIL_SMTP_CONNECTION_TIMEOUT:10000}
+      mail.smtp.timeout: ${MAIL_SMTP_READ_TIMEOUT:10000}
+      mail.smtp.writetimeout: ${MAIL_SMTP_WRITE_TIMEOUT:10000}
   jpa:
     hibernate:
       ddl-auto: validate
