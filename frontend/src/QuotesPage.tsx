@@ -166,9 +166,9 @@ function printQuote(quote: QuoteRecord) {
   documentWindow.document.write(`<!doctype html>
     <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Cotización ${escapeHtml(quote.number)} · Turismo El Puente</title><style>
-    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Montserrat:wght@400;500;600;700;800&display=swap');
-    *{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#152b40;font:14px Montserrat,Arial,sans-serif}
-    .toolbar{position:sticky;top:0;display:flex;justify-content:center;gap:10px;padding:14px;background:#091a2b}.toolbar button{border:0;border-radius:6px;padding:10px 16px;background:#c4262d;color:#fff;font:700 13px Montserrat,Arial;cursor:pointer}.toolbar button.secondary{background:#fff;color:#152b40}
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+    *{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#152b40;font:14px 'DM Sans',Arial,sans-serif}
+    .toolbar{position:sticky;top:0;display:flex;justify-content:center;gap:10px;padding:14px;background:#091a2b}.toolbar button{border:0;border-radius:6px;padding:10px 16px;background:#c4262d;color:#fff;font:700 13px 'DM Sans',Arial;cursor:pointer}.toolbar button.secondary{background:#fff;color:#152b40}
     .sheet{width:min(850px,calc(100% - 32px));min-height:1000px;margin:28px auto;padding:48px 58px;background:#fff;box-shadow:0 10px 38px #13273b1c}
     .brand{display:flex;align-items:center;gap:15px}.brand img{width:78px;height:58px;object-fit:contain}.brand strong{display:block;font-size:16px;letter-spacing:.1em}.brand small{display:block;margin-top:5px;color:#7a8795;font-size:10px;letter-spacing:.34em}
     .topline{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c4262d;padding-bottom:20px}.ref{text-align:right}.ref small{display:block;color:#798899;font-size:10px;font-weight:700;letter-spacing:.12em}.ref strong{display:block;margin-top:6px;font:800 24px 'Barlow Condensed',Arial;color:#10283e}
