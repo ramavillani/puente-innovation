@@ -55,12 +55,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .report-nav-wrap > .nav-link.open { color: #fff; }
 .report-nav-chevron { color: #aebbc7; transition: transform .16s; }
 .report-nav-wrap > .nav-link[aria-expanded="true"] .report-nav-chevron { transform: rotate(180deg); }
-.report-nav-menu { position: fixed; z-index: 30; display: grid; width: 226px; max-height: min(440px, calc(100vh - 100px)); overflow-y: auto; border: 1px solid #dfe5e9; border-radius: 8px; padding: 5px; color: var(--ink); background: #fff; box-shadow: 0 14px 34px #06152538; }
-.report-nav-menu button { display: flex; align-items: center; gap: 10px; min-height: 35px; border: 0; border-radius: 5px; padding: 0 9px; color: #617486; background: transparent; font-size: 9px; font-weight: 700; text-align: left; cursor: pointer; }
-.report-nav-menu button > svg { flex: none; color: #8392a0; }
-.report-nav-menu button:hover, .report-nav-menu button.selected { color: #1c3449; background: #f1f4f6; }
-.report-nav-menu button.selected { font-weight: 800; }
-.report-nav-menu button.selected > svg { color: var(--red); }
+.report-nav-menu { position: fixed; z-index: 30; display: grid; width: 226px; max-height: min(440px, calc(100vh - 100px)); overflow-y: auto; border: 1px solid #27445e; border-radius: 8px; padding: 5px; color: #fff; background: #10283e; box-shadow: 0 14px 34px #06152555; }
+.report-nav-menu button { display: flex; align-items: center; gap: 10px; min-height: 35px; border: 0; border-radius: 5px; padding: 0 9px; color: #d0d9e1; background: transparent; font-size: 9px; font-weight: 700; text-align: left; cursor: pointer; }
+.report-nav-menu button > svg { flex: none; color: #9fb2c2; }
+.report-nav-menu button:hover { color: #fff; background: #1b3a54; }
+.report-nav-menu button.selected { color: #fff; background: var(--red); font-weight: 800; }
+.report-nav-menu button.selected > svg { color: #fff; }
 .account-actions { position: relative; display: flex; align-items: center; gap: 10px; }
 .account-trigger { display: flex; align-items: center; gap: 11px; border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; color: #fff; background: transparent; text-align: left; cursor: pointer; transition: background .18s, border-color .18s; }
 .account-trigger:hover, .account-trigger.open { border-color: #ffffff20; background: #ffffff0b; }
