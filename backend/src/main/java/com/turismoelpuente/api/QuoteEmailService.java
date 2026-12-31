@@ -1,7 +1,5 @@
 package com.turismoelpuente.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.turismoelpuente.quote.QuoteEntity;
 import com.turismoelpuente.quote.QuoteRepository;
 import jakarta.mail.internet.MimeMessage;
@@ -15,6 +13,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
@@ -31,7 +31,6 @@ public class QuoteEmailService {
     private final QuoteRepository quotes;
     private final JavaMailSender mailSender;
     private final AuditLogService audit;
-    private final ObjectMapper objectMapper;
     private final String host;
     private final String from;
     private final String gmailClientId;
@@ -39,7 +38,7 @@ public class QuoteEmailService {
     private final String gmailRefreshToken;
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
-    public QuoteEmailService(QuoteRepository quotes, JavaMailSender mailSender, AuditLogService audit, ObjectMapper objectMapper,
+    public QuoteEmailService(QuoteRepository quotes, JavaMailSender mailSender, AuditLogService audit,
                              @Value("${spring.mail.host:}") String host,
                              @Value("${app.mail.from:}") String from,
                              @Value("${app.mail.gmail.client-id:}") String gmailClientId,
@@ -48,7 +47,6 @@ public class QuoteEmailService {
         this.quotes = quotes;
         this.mailSender = mailSender;
         this.audit = audit;
-        this.objectMapper = objectMapper;
         this.host = host;
         this.from = from;
         this.gmailClientId = gmailClientId;
@@ -139,8 +137,8 @@ public class QuoteEmailService {
             logger.error("Gmail OAuth token request failed with HTTP {} while sending quote {}", tokenResponse.statusCode(), quoteId);
             throw new IllegalStateException("Gmail no autorizó el envío. Revisá las credenciales OAuth configuradas en Railway.");
         }
-        JsonNode tokenJson = objectMapper.readTree(tokenResponse.body());
-        String accessToken = tokenJson.path("access_token").asText("");
+        Matcher tokenMatcher = Pattern.compile("\\\"access_token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").matcher(tokenResponse.body());
+        String accessToken = tokenMatcher.find() ? tokenMatcher.group(1) : "";
         if (accessToken.isBlank()) {
             logger.error("Gmail OAuth response had no access token while sending quote {}", quoteId);
             throw new IllegalStateException("Gmail no devolvió un token de acceso válido.");
