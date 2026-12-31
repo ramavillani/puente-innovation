@@ -19,7 +19,7 @@ const fleetModels = [
 ];
 const normalizedType = (type: string) => type.replace(/\s+/g, '').toLowerCase();
 const emptyVehicle: VehicleInput = { registration: '', unitType: '', brand: '', model: '', modelYear: null, passengerCapacity: 1, luggageCapacity: 0, status: 'DISPONIBLE', observations: '', documentation: '', documentationExpiresAt: null, maintenanceInfo: '' };
-const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '', photoData: null };
+const emptyDriver: DriverInput = { fullName: '', dni: '', phone: '', email: '', licenseNumber: '', licenseCategory: '', licenseExpiresAt: null, active: true, observations: '', photoData: null, createAppAccess: true };
 async function encodeDriverPhoto(file: File): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Elegí una foto en formato JPG, PNG o WebP.');
   if (file.size > 10 * 1024 * 1024) throw new Error('La foto original no puede superar los 10 MB.');
@@ -184,6 +184,7 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
   const [editing, setEditing] = useState<Driver | null>(null);
   const [draft, setDraft] = useState<DriverInput>(emptyDriver);
   const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState('');
   const [view, setView] = useState<'cards' | 'list'>('cards');
   const [historySubject, setHistorySubject] = useState<HistorySubject | null>(null);
   useEffect(() => {
@@ -194,8 +195,8 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [refresh, search, token]);
-  function openCreate() { setEditing(null); setDraft({ ...emptyDriver }); setError(''); setModal(true); }
-  function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '', photoData: driver.photoData }); setError(''); setModal(true); }
+  function openCreate() { setEditing(null); setDraft({ ...emptyDriver }); setError(''); setSuccess(''); setModal(true); }
+  function openEdit(driver: Driver) { setEditing(driver); setDraft({ fullName: driver.fullName, dni: driver.dni, phone: driver.phone ?? '', email: driver.email ?? '', licenseNumber: driver.licenseNumber ?? '', licenseCategory: driver.licenseCategory ?? '', licenseExpiresAt: driver.licenseExpiresAt, active: driver.active, observations: driver.observations ?? '', photoData: driver.photoData, createAppAccess: false }); setError(''); setSuccess(''); setModal(true); }
   async function choosePhoto(file?: File) {
     if (!file) return;
     setError('');
@@ -209,9 +210,11 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
       setError('El teléfono debe tener 11 y ocho dígitos más (10 dígitos en total). Podés escribirlo con espacios o guiones.');
       return;
     }
+    if (!editing && draft.createAppAccess && !draft.email?.trim()) { setError('Ingresá el email del conductor para crear su acceso a la app.'); return; }
     setSaving(true);
     try {
       if (editing) await updateDriver(token, editing.id, draft); else await createDriver(token, draft);
+      setSuccess(!editing && draft.createAppAccess ? 'Conductor y acceso a la app creados. La contraseña inicial es el DNI.' : editing ? 'Conductor actualizado.' : 'Conductor creado.');
       setModal(false); setRefresh(value => value + 1);
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo guardar el conductor.'); }
     finally { setSaving(false); }
@@ -223,7 +226,7 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
   return <>
     <section className="clients-heading fleet-heading"><div><div className="eyebrow"><i /> PERSONAL OPERATIVO</div><h1>Conductores</h1><p>Datos de contacto y vigencia de licencias.</p></div><div className="fleet-heading-controls"><FleetTabs active={tab} onChange={onTabChange} /><button className="primary new-client" onClick={openCreate}><Plus size={16} /> Nuevo conductor</button></div></section>
     <section className="clients-panel"><div className="clients-toolbar"><label className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, DNI, teléfono o licencia" aria-label="Buscar conductores" /></label><div className="driver-toolbar-end"><div className="driver-view-toggle" role="group" aria-label="Vista de conductores"><button type="button" className={view === 'cards' ? 'active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}><LayoutGrid size={14} /> Fotos</button><button type="button" className={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} /> Lista</button></div><span className="record-count">{drivers.length} {drivers.length === 1 ? 'conductor' : 'conductores'}</span></div></div>
-      {error && !modal && <div className="inline-error" role="alert">{error}</div>}
+      {success && !modal && <div className="settlement-notice" role="status">{success}</div>}{error && !modal && <div className="inline-error" role="alert">{error}</div>}
       {loading ? <div className="table-empty">Cargando conductores…</div> : drivers.length === 0 ? <div className="table-empty"><Users size={25} /><strong>{search ? 'No hay resultados' : 'Todavía no hay conductores'}</strong><span>{search ? 'Probá con otro nombre, DNI o licencia.' : 'Agregá el primer conductor para empezar a mantener sus datos al día.'}</span>{!search && <button className="text-action" onClick={openCreate}>Agregar conductor <span>→</span></button>}</div> : view === 'cards' ? <div className="driver-card-grid">{drivers.map(driver => <article key={driver.id} className={`driver-card ${driver.active ? '' : 'inactive-row'}`}>
         <div className="driver-card-photo">{driver.photoData ? <img src={driver.photoData} alt={`Foto de ${driver.fullName}`} loading="lazy" /> : <div className="driver-photo-placeholder"><UserRound size={34} /><span>{driver.fullName.split(/\s+/).slice(0, 2).map(name => name[0]).join('').toUpperCase()}</span></div>}<span className={driver.active ? 'driver-state active' : 'driver-state inactive'}>{driver.active ? 'Activo' : 'Inactivo'}</span></div>
         <div className="driver-card-content"><h2>{driver.fullName}</h2><p className="driver-card-dni">DNI {driver.dni}</p><div className="driver-card-actions"><button type="button" onClick={() => setHistorySubject({ driverId: driver.id, title: driver.fullName, detail: `DNI ${driver.dni}` })}><History size={14} /> Historial</button><button type="button" onClick={() => openEdit(driver)}><Pencil size={14} /> Editar</button><button type="button" onClick={() => toggleActive(driver)}><Power size={14} /> {driver.active ? 'Desactivar' : 'Activar'}</button></div></div>
@@ -242,7 +245,8 @@ function DriversPage({ tab, onTabChange }: { tab: 'vehicles' | 'drivers'; onTabC
         <div className="form-field full-field"><span className="form-field-label">Foto del conductor</span><div className="driver-photo-editor">{draft.photoData ? <img src={draft.photoData} alt="Vista previa de la foto del conductor" /> : <div className="driver-photo-editor-placeholder"><UserRound size={26} /></div>}<div><label className="driver-photo-upload">Elegir foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { void choosePhoto(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /></label>{draft.photoData && <button type="button" className="driver-photo-remove" onClick={() => setDraft({ ...draft, photoData: null })}>Quitar foto</button>}<small className="field-hint">JPG, PNG o WebP. Se optimiza para el sistema; máximo 10 MB por archivo original.</small></div></div></div>
         <label className="form-field">DNI<input value={draft.dni} onChange={event => setDraft({ ...draft, dni: event.target.value })} required maxLength={20} /></label>
         <label className="form-field">Teléfono<input type="tel" value={draft.phone ?? ''} onChange={event => setDraft({ ...draft, phone: event.target.value })} maxLength={40} /><small className="field-hint">11 seguido de ocho dígitos; se permiten espacios o guiones.</small></label>
-        <label className="form-field">Email<input type="email" value={draft.email ?? ''} onChange={event => setDraft({ ...draft, email: event.target.value })} maxLength={254} /></label>
+        <label className="form-field">Email<input type="email" value={draft.email ?? ''} onChange={event => setDraft({ ...draft, email: event.target.value })} required={!editing && Boolean(draft.createAppAccess)} maxLength={254} /></label>
+        {!editing && <label className="driver-access-option full-field"><input type="checkbox" checked={Boolean(draft.createAppAccess)} onChange={event => setDraft({ ...draft, createAppAccess: event.target.checked })} /><span><strong>Crear acceso a la app</strong><small>El conductor inicia sesión con este email y su DNI como contraseña inicial.</small></span></label>}
         <label className="form-field">Número de licencia<input value={draft.licenseNumber ?? ''} onChange={event => setDraft({ ...draft, licenseNumber: event.target.value })} maxLength={40} /></label>
         <label className="form-field">Categoría de licencia<input value={draft.licenseCategory ?? ''} onChange={event => setDraft({ ...draft, licenseCategory: event.target.value })} maxLength={60} /></label>
         <label className="form-field">Vencimiento de licencia<input type="date" value={draft.licenseExpiresAt ?? ''} onChange={event => setDraft({ ...draft, licenseExpiresAt: event.target.value || null })} /></label>

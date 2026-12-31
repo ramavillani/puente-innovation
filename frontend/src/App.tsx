@@ -6,6 +6,7 @@ import { QuotesPage } from './QuotesPage';
 import { ReportsPage, reportCategoryItems, ReportCategory } from './ReportsPage';
 import { ServicesPage } from './ServicesPage';
 import { SettlementsPage } from './SettlementsPage';
+import { DriverPortal } from './DriverPortal';
 
 type Page = 'inicio' | 'clientes' | 'cotizaciones' | 'servicios' | 'flota' | 'liquidaciones' | 'reportes' | 'configuracion' | 'usuarios';
 const nav: { icon: typeof LayoutDashboard; name: string; page?: Page; enabled: boolean }[] = [
@@ -445,6 +446,9 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     const timer = window.setInterval(refreshNotifications, 60_000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [token, user.roles]);
+  if (user.roles.includes('CONDUCTOR') && !user.roles.includes('ADMIN') && !user.roles.includes('OPERADOR')) {
+    return <DriverPortal user={user} onLogout={onLogout} />;
+  }
   function navigate(nextPage: Page) { setServiceJump(null); setPage(nextPage); }
   function openServices(date: string, status?: ServiceStatus) { setServiceJump({ date, status }); setPage('servicios'); }
   function openReportCategory(category: ReportCategory) { setReportCategory(category); navigate('reportes'); }

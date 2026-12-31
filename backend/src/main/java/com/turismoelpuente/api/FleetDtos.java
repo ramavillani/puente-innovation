@@ -29,10 +29,14 @@ public final class FleetDtos {
                                 @Size(max = 40) String phone, @Email @Size(max = 254) String email,
                                 @Size(max = 40) String licenseNumber, @Size(max = 60) String licenseCategory,
                                 LocalDate licenseExpiresAt, boolean active, @Size(max = 1500) String observations,
-                                @Size(max = 400000) String photoData) {
+                                @Size(max = 400000) String photoData, boolean createAppAccess) {
         public DriverRequest(String fullName, String dni, String phone, String email, String licenseNumber,
                              String licenseCategory, LocalDate licenseExpiresAt, boolean active, String observations) {
-            this(fullName, dni, phone, email, licenseNumber, licenseCategory, licenseExpiresAt, active, observations, null);
+            this(fullName, dni, phone, email, licenseNumber, licenseCategory, licenseExpiresAt, active, observations, null, false);
+        }
+        public DriverRequest(String fullName, String dni, String phone, String email, String licenseNumber,
+                             String licenseCategory, LocalDate licenseExpiresAt, boolean active, String observations, String photoData) {
+            this(fullName, dni, phone, email, licenseNumber, licenseCategory, licenseExpiresAt, active, observations, photoData, false);
         }
     }
     public record DriverStatusRequest(@NotNull Boolean active) {}

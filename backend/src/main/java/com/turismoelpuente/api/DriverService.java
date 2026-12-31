@@ -3,10 +3,14 @@ package com.turismoelpuente.api;
 import com.turismoelpuente.driver.DriverEntity;
 import com.turismoelpuente.driver.DriverRepository;
 import com.turismoelpuente.user.UserEntity;
+import com.turismoelpuente.user.RoleRepository;
 import com.turismoelpuente.user.UserRepository;
+import com.turismoelpuente.security.RoleName;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.turismoelpuente.api.FleetDtos.*;
@@ -16,9 +20,12 @@ import static com.turismoelpuente.api.FleetDtos.*;
 public class DriverService {
     private final DriverRepository drivers;
     private final UserRepository users;
+    private final RoleRepository roles;
+    private final PasswordEncoder passwordEncoder;
     private final AuditLogService audit;
-    public DriverService(DriverRepository drivers, UserRepository users, AuditLogService audit) {
-        this.drivers = drivers; this.users = users; this.audit = audit;
+    public DriverService(DriverRepository drivers, UserRepository users, RoleRepository roles,
+                         PasswordEncoder passwordEncoder, AuditLogService audit) {
+        this.drivers = drivers; this.users = users; this.roles = roles; this.passwordEncoder = passwordEncoder; this.audit = audit;
     }
     @Transactional(readOnly = true) public List<DriverResponse> list(String search) {
         String term = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
@@ -30,6 +37,7 @@ public class DriverService {
         DriverEntity driver = drivers.save(new DriverEntity(fields.fullName(), fields.dni(), fields.phone(), fields.email(),
                 fields.licenseNumber(), fields.licenseCategory(), fields.licenseExpiresAt(), fields.observations(), fields.photoData(), actor(actorEmail)));
         audit.record(actorEmail, "CREATED", "DRIVER", driver.getId());
+        if (request.createAppAccess()) createAppAccess(driver, actorEmail);
         return response(driver);
     }
     public DriverResponse update(long id, DriverRequest request, String actorEmail) {
@@ -48,6 +56,17 @@ public class DriverService {
         return response(driver);
     }
     private UserEntity actor(String email) { return users.findByEmailIgnoreCase(email).orElseThrow(); }
+    private void createAppAccess(DriverEntity driver, String actorEmail) {
+        if (driver.getEmail() == null) throw new IllegalArgumentException("Ingresá el email del conductor para crear su acceso a la app");
+        String email = driver.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (users.existsByEmailIgnoreCase(email)) throw new IllegalArgumentException("Ya existe un usuario con ese email");
+        var driverRole = roles.findByName(RoleName.CONDUCTOR)
+                .orElseThrow(() -> new IllegalStateException("El rol CONDUCTOR no está configurado"));
+        UserEntity account = users.save(new UserEntity(email, passwordEncoder.encode(driver.getDni()),
+                driver.getFullName(), Set.of(driverRole)));
+        driver.setPortalUser(account);
+        audit.record(actorEmail, "CREATED", "DRIVER_USER", account.getId());
+    }
     private void checkDni(String dni, Long currentId) {
         drivers.findByDniIgnoreCase(dni).filter(existing -> !existing.getId().equals(currentId))
                 .ifPresent(existing -> { throw new IllegalArgumentException("Ya existe un conductor con ese DNI"); });

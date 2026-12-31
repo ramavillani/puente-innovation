@@ -21,7 +21,7 @@ export type Driver = {
   licenseCategory: string | null; licenseExpiresAt: string | null; active: boolean; observations: string | null;
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null; photoData: string | null;
 };
-export type DriverInput = Omit<Driver, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
+export type DriverInput = Omit<Driver, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'> & { createAppAccess?: boolean };
 export type ServiceStatus = 'PENDIENTE_ASIGNACION' | 'PROGRAMADO' | 'CONFIRMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO';
 export type TripType = 'IDA' | 'IDA_Y_VUELTA' | 'A_DISPOSICION';
 export type ServiceRecord = {
@@ -32,6 +32,12 @@ export type ServiceRecord = {
   assignedDriverId: number | null; assignedDriverName: string | null; quoteId: number | null; quoteNumber: string | null;
   quotedAmount: number | null; currency: string; status: ServiceStatus; observations: string | null;
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+};
+export type DriverPortalService = {
+  id: number; number: string; clientName: string; clientContactName: string | null; clientPhone: string | null; clientEmail: string | null;
+  serviceType: string; startsAt: string; endsAt: string; origin: string; destination: string; intermediateStops: string | null;
+  passengerCount: number; vehicleRegistration: string | null; status: ServiceStatus; observations: string | null;
+  actualStartsAt: string | null; actualEndsAt: string | null; updatedAt: string;
 };
 export type ServiceInput = Omit<ServiceRecord, 'id' | 'number' | 'clientName' | 'assignedVehicleRegistration' | 'assignedDriverName' | 'quoteNumber' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy'>;
 export type SettlementStatus = 'BORRADOR' | 'APROBADA' | 'PAGADA';
@@ -98,6 +104,7 @@ export const listServices = (token: string, from: string, to: string, search = '
   if (status) params.set('status', status);
   return request<ServiceRecord[]>(`/services?${params.toString()}`, {}, token);
 };
+export const listMyDriverServices = (token: string, from: string, to: string) => request<DriverPortalService[]>(`/driver-portal/services?from=${from}&to=${to}`, {}, token);
 export const listServiceHistory = (token: string, subject: { vehicleId?: number; driverId?: number }) => {
   const params = new URLSearchParams();
   if (subject.vehicleId != null) params.set('vehicleId', String(subject.vehicleId));

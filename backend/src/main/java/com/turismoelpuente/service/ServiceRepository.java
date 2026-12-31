@@ -17,6 +17,10 @@ public interface ServiceRepository extends JpaRepository<ServiceEntity, Long> {
     @Query("select s from ServiceEntity s join fetch s.client c left join fetch s.assignedVehicle left join fetch s.assignedDriver where s.assignedDriver.id = :driverId order by s.startsAt desc, s.id desc")
     List<ServiceEntity> historyForDriver(@Param("driverId") Long driverId);
 
+    @Query("select s from ServiceEntity s join fetch s.client c left join fetch s.assignedVehicle v where s.assignedDriver.id = :driverId and s.startsAt >= :from and s.startsAt < :until order by s.startsAt, s.id")
+    List<ServiceEntity> driverPortalServices(@Param("driverId") Long driverId, @Param("from") LocalDateTime from,
+                                             @Param("until") LocalDateTime until);
+
     @Query("select s from ServiceEntity s where s.assignedDriver.id = :driverId and s.status = com.turismoelpuente.service.ServiceStatus.FINALIZADO and s.actualStartsAt is not null and s.actualEndsAt is not null and s.actualStartsAt < :monthEnd and s.actualEndsAt > :monthStart")
     List<ServiceEntity> completedActualServicesForDriver(@Param("driverId") Long driverId,
                                                          @Param("monthStart") LocalDateTime monthStart,

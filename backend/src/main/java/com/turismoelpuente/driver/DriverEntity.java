@@ -48,6 +48,8 @@ public class DriverEntity {
     private UserEntity createdBy;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "updated_by_user_id")
     private UserEntity updatedBy;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "portal_user_id", unique = true)
+    private UserEntity portalUser;
 
     protected DriverEntity() {}
     public DriverEntity(String fullName, String dni, String phone, String email, String licenseNumber,
@@ -70,6 +72,8 @@ public class DriverEntity {
     public boolean isActive() { return active; }
     public String getObservations() { return observations; }
     public String getPhotoData() { return photoData; }
+    public UserEntity getPortalUser() { return portalUser; }
+    public void setPortalUser(UserEntity portalUser) { this.portalUser = portalUser; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public String getCreatedByName() { return createdBy == null ? null : createdBy.getFullName(); }

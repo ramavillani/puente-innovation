@@ -1,0 +1,2 @@
+ALTER TABLE drivers
+    ADD COLUMN portal_user_id BIGINT UNIQUE REFERENCES users(id) ON DELETE SET NULL;
